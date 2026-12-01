@@ -180,23 +180,14 @@ axiosInstance.interceptors.response.use(
       if (!alreadyRotated) {
         outcome = await refreshAccessTokenViaStore();
       }
-      if (outcome === "rejected") {
+      if (outcome !== "refreshed") {
+        // Refresh thất bại (bị từ chối hoặc lỗi 5xx/mạng như 503): xóa phiên và về /login.
+        useAuthStore.getState().clearAuth();
         redirectToLogin();
         return Promise.reject(
           new ApiError(
             "Session expired. Please sign in again.",
             401,
-            normalizeResponseData(error.response?.data),
-          ),
-        );
-      }
-      if (outcome === "failed") {
-        // Lỗi tạm thời khi refresh: giữ phiên. Không trả 401 để caller (vd AuthProvider) không
-        // hiểu nhầm là phiên hết hạn và xóa token.
-        return Promise.reject(
-          new ApiError(
-            "Could not refresh your session. Please try again.",
-            undefined,
             normalizeResponseData(error.response?.data),
           ),
         );

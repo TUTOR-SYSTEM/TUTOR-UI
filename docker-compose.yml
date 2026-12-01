@@ -1,0 +1,15 @@
+services:
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api-tutor.haiphan.org/api}
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    image: tutor-ui:latest
+    container_name: tutor-ui
+    env_file:
+      - docker.env
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
