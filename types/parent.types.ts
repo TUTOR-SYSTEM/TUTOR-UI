@@ -58,6 +58,16 @@ export type AdminParentsPayload = {
   };
 };
 
+/** POST /admin/parents — password bỏ trống thì BE tự sinh. */
+export type ParentCreatePayload = {
+  firstName: string;
+  lastName: string;
+  /** Email hoặc phone: cần ít nhất một. */
+  email?: string;
+  phone?: string;
+  password?: string;
+};
+
 /** PUT /admin/parents/:id — chỉ gửi các trường cần đổi. */
 export type ParentUpdatePayload = {
   firstName?: string;

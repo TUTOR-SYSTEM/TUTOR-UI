@@ -57,6 +57,7 @@ export function ChangePasswordForm() {
   });
 
   const { mutate, isPending } = useUserActions().changePassword;
+  const setMustChangePasswordRequired = useAuthStore((s) => s.setMustChangePasswordRequired);
 
   const onSubmit = (values: ChangePasswordValues) =>
     mutate(
@@ -64,8 +65,13 @@ export function ChangePasswordForm() {
       {
         onSuccess: () => {
           toast.success(copy.success);
+          setMustChangePasswordRequired(false);
           if (user) setUser({ ...user, mustChangePassword: false });
-          if (role) router.replace(ROLE_HOME[role]);
+          if (role) {
+            // Profile chưa tải được khi bị chặn: tải lại trang để lấy lại phiên và profile.
+            if (user) router.replace(ROLE_HOME[role]);
+            else window.location.assign(ROLE_HOME[role]);
+          }
         },
         onError: (err) => {
           if (applyApiFieldErrors(err, setError, ["currentPassword", "newPassword"])) {

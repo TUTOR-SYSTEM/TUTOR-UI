@@ -21,6 +21,7 @@ export function toParentOption(user: ApiManagedUser, language: Language): Parent
     lastName: user.lastName?.trim() ?? "",
     phone: user.phone ?? null,
     email: user.email ?? null,
+    avatar: user.avatar ?? null,
   };
 }
 

@@ -4,10 +4,11 @@ import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import type {
   AdminParentsPayload,
   ApiResponse,
+  ParentCreatePayload,
   ParentPasswordPayload,
   ParentUpdatePayload,
 } from "@/types";
-import { apiDelete, apiPut, useGet } from "@/lib/axios/query";
+import { apiDelete, apiPut, useGet, usePost } from "@/lib/axios/query";
 
 
 export const PARENTS_QUERY_KEY = ["parents"] as const;
@@ -31,6 +32,8 @@ export function useParentActions(args?: {
     mutationFn: ({ id, password }) => apiPut(`/admin/parents/${id}/password`, { password }),
   });
 
+  const createParent = usePost<ApiResponse<unknown>, ParentCreatePayload>("/admin/parents");
+
   const updateParent = useMutation<ApiResponse<unknown>, Error, { id: string; body: ParentUpdatePayload }>({
     mutationFn: ({ id, body }) => apiPut(`/admin/parents/${id}`, body),
   });
@@ -39,5 +42,5 @@ export function useParentActions(args?: {
     mutationFn: (id) => apiDelete(`/admin/parents/${id}`),
   });
 
-  return { list, setPassword, updateParent, deleteParent };
+  return { list, createParent, setPassword, updateParent, deleteParent };
 }

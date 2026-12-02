@@ -28,6 +28,12 @@ import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
 import { Pagination } from "@/components/ui/pagination.ui";
 import {
+  TABLE_CARD_CLASS,
+  TABLE_FOOTER_CLASS,
+  TABLE_HEAD_ROW_CLASS,
+  TABLE_ROW_CLASS,
+} from "@/components/ui/data-table.ui";
+import {
   Table,
   TableBody,
   TableCell,
@@ -241,15 +247,15 @@ export function TutorsPage() {
       />
 
       {/* ── Table ── */}
-      <div className="overflow-hidden rounded-xl border border-[#E7EEEC] dark:border-border bg-white dark:bg-card shadow-sm">
+      <div className={TABLE_CARD_CLASS}>
         <Table>
           <TableHeader>
-            <TableRow className="border-b border-[#E7EEEC] dark:border-border bg-[#F3F7F5] dark:bg-muted">
+            <TableRow className={TABLE_HEAD_ROW_CLASS}>
               {columns.map((col, i) => (
                 <TableHead
                   key={col}
                   className={cn(
-                    i === 0 ? "w-14" : "",
+                    i === 0 ? "w-14 text-center" : "",
                     i === 6 || i === columns.length - 1 ? "text-center" : "",
                   )}
                 >
@@ -262,9 +268,9 @@ export function TutorsPage() {
             {tutors.map((t, i) => (
               <TableRow
                 key={t.id}
-                className="border-b border-[#EEF3F1] dark:border-border-light last:border-0 hover:bg-[#F1FBF9] dark:hover:bg-primary-soft"
+                className={TABLE_ROW_CLASS}
               >
-                <TableCell className="px-4 py-3.5 font-medium text-[#9AAEA9] dark:text-muted-foreground">
+                <TableCell className="text-center font-medium text-muted-foreground">
                   {String((page - 1) * PAGE_SIZE + i + 1).padStart(2, "0")}
                 </TableCell>
 
@@ -486,7 +492,7 @@ export function TutorsPage() {
         </Table>
 
         {totalPages > 1 && (
-          <div className="border-t border-[#EEF3F1] dark:border-border-light px-4 py-3">
+          <div className={TABLE_FOOTER_CLASS}>
             <Pagination
               page={page}
               totalPages={totalPages}

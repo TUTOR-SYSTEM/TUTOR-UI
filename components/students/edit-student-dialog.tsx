@@ -20,9 +20,11 @@ import { getErrorMessage } from "@/lib/axios/api-error";
 import { CLASSES_QUERY_KEY, useClassActions } from "@/lib/services/class.service";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { useAdminTutors } from "@/hooks/useAdminUsers.hook";
-import { currentPersonName } from "@/lib/format/person-name";
+import { currentPersonName, formatPersonName } from "@/lib/format/person-name";
 import { useStudentsCopy } from "@/hooks/useStudentsCopy.hook";
-import { ParentPicker } from "@/components/students/parent-picker";
+import { toParentOption } from "@/components/students/parent-picker";
+import { useStudentActions } from "@/lib/services/student.service";
+import { useLocale } from "@/hooks/useLocale.hook";
 import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
 import type { StudentsDictionary } from "@/lib/i18n/students.dictionary";
 import type { ParentOption, Student, UpdateStudentPayload } from "@/types";
@@ -39,8 +41,7 @@ type Props = {
 const VN_PHONE_REGEX = /^(0|\+84)\d{9,10}$/;
 
 /* ─── Zod v4 schema ─── */
-/* Parent-info fields are intentionally unvalidated (no required/format/length checks) — editing a
- * student must not be blocked by incomplete or free-form parent data. */
+/* The parent is not edited here: it is only switched to another existing parent via the select. */
 function buildSchema(t: StudentsDictionary["editDialog"]) {
   return z.object({
     lastName: z
@@ -67,11 +68,6 @@ function buildSchema(t: StudentsDictionary["editDialog"]) {
     address: z.string().max(500, t.errMax255).optional(),
     district: z.string().max(30, t.errMax255).optional(),
     province: z.string().max(30, t.errMax255).optional(),
-    parentLastName: z.string().optional(),
-    parentFirstName: z.string().optional(),
-    parentRelationship: z.string().optional(),
-    parentPhone: z.string().optional(),
-    parentEmail: z.string().optional(),
   });
 }
 
@@ -90,11 +86,6 @@ const STUDENT_FORM_FIELDS = [
   "address",
   "district",
   "province",
-  "parentLastName",
-  "parentFirstName",
-  "parentRelationship",
-  "parentPhone",
-  "parentEmail",
 ] as const;
 
 function getDefaultValues(student: Student): FormValues {
@@ -113,12 +104,6 @@ function getDefaultValues(student: Student): FormValues {
     address: student.address ?? "",
     district: student.district ?? "",
     province: student.province ?? "",
-    parentLastName: student.parentLastName,
-    parentFirstName: student.parentFirstName,
-    parentRelationship: student.parentRelationship ?? "",
-    parentPhone: student.parentPhone ?? "",
-    /* Email giả do BE sinh (`@no-email.local`) không hiển thị — để trống cho người dùng nhập email thật. */
-    parentEmail: student.parentEmail?.endsWith("@no-email.local") ? "" : (student.parentEmail ?? ""),
   };
 }
 
@@ -163,15 +148,6 @@ export function EditStudentDialog({ student, onClose, onSaved }: Props) {
   const isTutor = role === "TUTOR";
   const isAdmin = role === "ADMIN";
 
-  const relationshipOptions = useMemo(
-    () => [
-      { label: copy.editDialog.relationshipFather, value: "FATHER" },
-      { label: copy.editDialog.relationshipMother, value: "MOTHER" },
-      { label: copy.editDialog.relationshipGuardian, value: "GUARDIAN" },
-    ],
-    [copy],
-  );
-
   const schema = useMemo(() => buildSchema(copy.editDialog), [copy]);
 
   const {
@@ -195,39 +171,46 @@ export function EditStudentDialog({ student, onClose, onSaved }: Props) {
   } | null>(null);
   const otherParent =
     student && picked?.studentId === student.id ? picked.parent : null;
-  /* a different existing parent is picked — its details are shown locked and sent as parentId only */
-  const relinksParent = otherParent !== null;
 
-  /* restore the parent fields (except the name) from the student's saved data */
-  const restoreParentFields = () => {
-    if (!student) return;
-    const saved = getDefaultValues(student);
-    (
-      [
-        "parentRelationship",
-        "parentPhone",
-        "parentEmail",
-      ] as const
-    ).forEach((key) => setValue(key, saved[key]));
-  };
-
-  const pickParent = (parent: ParentOption) => {
-    if (!student) return;
-    if (parent.id === student.parentId) {
-      setPicked(null);
-      restoreParentFields();
-      return;
+  const { language } = useLocale();
+  const parentsQuery = useStudentActions({
+    parents: { page: 1, limit: 50 },
+    parentsOptions: { enabled: open && isAdmin },
+    generateCodeOptions: { enabled: false },
+  }).parents;
+  const parentOptions = useMemo(
+    () => (parentsQuery.data?.parents ?? []).map((u) => toParentOption(u, language)),
+    [parentsQuery.data, language],
+  );
+  const currentParentId = otherParent?.id ?? student?.parentId ?? "";
+  const selectParentOptions = useMemo(() => {
+    const options = parentOptions.map((p) => ({
+      label: p.name,
+      value: p.id,
+      description: p.phone ?? "",
+      avatar: p.avatar ?? null,
+    }));
+    if (student?.parentId) {
+      // the current parent stays selectable even when it is beyond the first page of the list
+      if (!parentOptions.some((p) => p.id === student.parentId)) {
+        const name = formatPersonName(student.parentFirstName, student.parentLastName, language);
+        options.unshift({
+          label: name || student.parentId,
+          value: student.parentId,
+          description: student.parentPhone ?? "",
+          avatar: null,
+        });
+      }
+      return options;
     }
-    setPicked({ studentId: student.id, parent });
-    setValue("parentRelationship", "");
-    setValue("parentPhone", parent.phone ?? "");
-    setValue("parentEmail", parent.email ?? "");
-  };
+    return [{ label: copy.parentPicker.selectNone, value: "" }, ...options];
+  }, [parentOptions, student, language, copy.parentPicker.selectNone]);
 
-  /* name typed away from the picked parent: go back to the student's own parent */
-  const unpickParent = () => {
-    setPicked(null);
-    restoreParentFields();
+  const handleSelectParent = (id: string) => {
+    if (!student) return;
+    const parent = parentOptions.find((p) => p.id === id);
+    // empty / same as the saved parent = no change
+    setPicked(!parent || parent.id === student.parentId ? null : { studentId: student.id, parent });
   };
 
   /* re-fill form whenever a different student is opened */
@@ -302,15 +285,7 @@ export function EditStudentDialog({ student, onClose, onSaved }: Props) {
       address: values.address?.trim() || undefined,
       district: values.district?.trim() || undefined,
       province: values.province?.trim() || undefined,
-      ...(otherParent
-        ? { parentId: otherParent.id }
-        : {
-            parentLastName: values.parentLastName?.trim() || undefined,
-            parentFirstName: values.parentFirstName?.trim() || undefined,
-            parentPhone: values.parentPhone?.trim() || undefined,
-            parentEmail: values.parentEmail?.trim() || undefined,
-            parentRelationship: values.parentRelationship || undefined,
-          }),
+      ...(otherParent ? { parentId: otherParent.id } : {}),
     };
 
     updateStudent.mutate(payload, {
@@ -644,91 +619,16 @@ export function EditStudentDialog({ student, onClose, onSaved }: Props) {
             </p>
           )}
 
-          {/* Họ và tên phụ huynh — gõ để tìm phụ huynh có sẵn. Re-linking is an admin action like the
-              other parent edits (BE PUT /students is ADMIN-only). */}
-          <Controller
-            name="parentLastName"
-            control={control}
-            render={({ field: last }) => (
-              <Controller
-                name="parentFirstName"
-                control={control}
-                render={({ field: first }) => (
-                  <ParentPicker
-                    label=""
-                    placeholder=""
-                    split={{
-                      lastName: last.value ?? "",
-                      firstName: first.value ?? "",
-                      onLastNameChange: last.onChange,
-                      onFirstNameChange: first.onChange,
-                      lastLabel: copy.editDialog.parentLastNameLabel,
-                      firstLabel: copy.editDialog.parentFirstNameLabel,
-                      lastPlaceholder: copy.editDialog.parentLastNamePlaceholder,
-                      firstPlaceholder: copy.editDialog.parentFirstNamePlaceholder,
-                    }}
-                    linked={otherParent}
-                    onLink={pickParent}
-                    onUnlink={unpickParent}
-                    hideSuggestions
-                    disabled={isPending || isTutor || relinksParent}
-                  />
-                )}
-              />
-            )}
-          />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Quan hệ */}
-            <Field
-              label={copy.editDialog.relationshipLabel}
-              error={errors.parentRelationship?.message}
-            >
-              <Controller
-                name="parentRelationship"
-                control={control}
-                render={({ field }) => (
-                  <Select
-                    options={relationshipOptions}
-                    value={field.value ?? ""}
-                    onValueChange={field.onChange}
-                    placeholder={copy.editDialog.relationshipPlaceholder}
-                    disabled={isPending || isTutor || relinksParent}
-                    invalid={!!errors.parentRelationship}
-                  />
-                )}
-              />
-            </Field>
-
-            {/* SĐT phụ huynh */}
-            <Field
-              label={copy.editDialog.parentPhoneLabel}
-              error={errors.parentPhone?.message}
-            >
-              <Input
-                {...register("parentPhone")}
-                type="tel"
-                placeholder={copy.editDialog.parentPhonePlaceholder}
-                invalid={!!errors.parentPhone}
-                disabled={isPending || isTutor || relinksParent}
-              />
-            </Field>
-
-            {/* Email phụ huynh */}
-            <Field
-              label={copy.editDialog.parentEmailLabel}
-              error={errors.parentEmail?.message}
-            >
-              <Input
-                {...register("parentEmail")}
-                type="email"
-                placeholder={copy.editDialog.parentEmailPlaceholder}
-                invalid={!!errors.parentEmail}
-                disabled={isPending || isTutor || relinksParent}
-              />
-            </Field>
-
-          </div>
+          {/* Switching parent is an admin action (BE PUT /students is ADMIN-only). */}
+          <Field label={copy.parentPicker.selectLabel}>
+            <Select
+              options={selectParentOptions}
+              value={currentParentId}
+              onValueChange={handleSelectParent}
+              placeholder={copy.parentPicker.selectNone}
+              disabled={isPending || isTutor}
+            />
+          </Field>
         </div>
 
         {/* Server error banner */}

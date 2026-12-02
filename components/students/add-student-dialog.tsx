@@ -21,7 +21,9 @@ import { useStudentsCopy } from "@/hooks/useStudentsCopy.hook";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { useAdminTutors } from "@/hooks/useAdminUsers.hook";
 import { currentPersonName } from "@/lib/format/person-name";
-import { ParentPicker } from "@/components/students/parent-picker";
+import { ParentPicker, toParentOption } from "@/components/students/parent-picker";
+import { useStudentActions } from "@/lib/services/student.service";
+import { useLocale } from "@/hooks/useLocale.hook";
 import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
 import { buildStudentCreateSchema } from "@/lib/validation/student-form.schema";
 import {
@@ -119,6 +121,47 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
     setLinkedParent(null);
   };
 
+  /* parent chosen from the dropdown (vs. typed + suggested): hides the parent fields below */
+  const [existingParentId, setExistingParentId] = useState("");
+  const { language } = useLocale();
+  const parentsQuery = useStudentActions({
+    parents: { page: 1, limit: 50 },
+    parentsOptions: { enabled: open },
+    generateCodeOptions: { enabled: false },
+  }).parents;
+  const parentOptions = useMemo(
+    () => (parentsQuery.data?.parents ?? []).map((u) => toParentOption(u, language)),
+    [parentsQuery.data, language],
+  );
+  const selectParentOptions = useMemo(
+    () => [
+      { label: copy.parentPicker.selectNone, value: "" },
+      ...parentOptions.map((p) => ({
+        label: p.name,
+        value: p.id,
+        description: p.phone ?? "",
+        avatar: p.avatar ?? null,
+      })),
+    ],
+    [parentOptions, copy.parentPicker.selectNone],
+  );
+  const handleSelectParent = (id: string) => {
+    setExistingParentId(id);
+    const parent = parentOptions.find((p) => p.id === id);
+    if (parent) {
+      setLinkedParent(parent);
+      // keep the (hidden) required name fields valid; payload only sends parentId
+      setValue("parentLastName", parent.lastName, { shouldValidate: true });
+      setValue("parentFirstName", parent.firstName, { shouldValidate: true });
+    } else {
+      setLinkedParent(null);
+      setValue("parentLastName", "");
+      setValue("parentFirstName", "");
+      setValue("parentPhone", "");
+      setValue("parentEmail", "");
+    }
+  };
+
   /* reset form on close */
   useEffect(() => {
     if (!open) reset(DEFAULT_VALUES);
@@ -126,6 +169,7 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
 
   const handleClose = () => {
     setLinkedParent(null);
+    setExistingParentId("");
     onClose();
   };
 
@@ -401,10 +445,20 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
                 invalid={!!errors.password}
               />
             </FormField>
+
+            <FormField label={copy.parentPicker.selectLabel} hint={copy.parentPicker.selectHint}>
+              <Select
+                options={selectParentOptions}
+                value={existingParentId}
+                onValueChange={handleSelectParent}
+                placeholder={copy.parentPicker.selectNone}
+              />
+            </FormField>
           </div>
         </div>
 
         {/* ── Parent info ── */}
+        {!existingParentId && (
         <div className="flex flex-col gap-4">
           <SectionTitle>{a.sectionParentInfo}</SectionTitle>
 
@@ -473,6 +527,7 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
             </div>
           )}
         </div>
+        )}
       </form>
     </Dialog>
   );

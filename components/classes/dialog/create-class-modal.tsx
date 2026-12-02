@@ -20,7 +20,6 @@ import { cn } from "@/lib/utils";
 import { Dialog } from "@/components/ui/dialog-form.ui";
 import { Input } from "@/components/ui/input.ui";
 import { DatePicker } from "@/components/ui/date-picker.ui";
-import { TimePicker } from "@/components/ui/time-picker.ui";
 import { Label } from "@/components/ui/label.ui";
 import { Select } from "@/components/ui/select.ui";
 import { getErrorMessage } from "@/lib/axios";
@@ -34,22 +33,12 @@ import { useCurrentUserId } from "@/hooks/useCurrentUserId";
 import { CreateClassStepper } from "../components/create-class-stepper";
 import { FieldError } from "../components/field-error";
 import type { CurriculumFramework } from "@/types";
-import { DeleteIcon } from "@/components/ui/delete-icon.ui";
+import { ScheduleSlotsEditor, toBackendSchedules } from "../components/schedule-slots-editor";
+import type { ScheduleFormat, ScheduleSlot } from "@/types/schedule.types";
 
 /* ─── Types ─── */
 
 type Step = 1 | 2 | 3;
-
-type ScheduleFormat = "ONLINE" | "OFFLINE";
-
-type ScheduleSlot = {
-  /** A slot can repeat on more than one weekday at the same time (e.g. Mon & Thu 19:30) — one row expands into one backend schedule per selected day. */
-  days: string[];
-  startTime: string;
-  duration: string;
-  format: ScheduleFormat;
-  location: string;
-};
 
 /* ─── Constants ─── */
 
@@ -65,23 +54,9 @@ const GRADES = [
   "Lớp 11",
   "Lớp 12",
 ];
-const DAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-const DURATIONS = ["30 phút", "45 phút", "60 phút", "90 phút", "120 phút"];
 
 const SUBJECT_CHOICES = SUBJECT_NAMES.map((s) => ({ label: s, value: s }));
 const GRADE_OPTIONS = GRADES.map((g) => ({ label: g, value: g }));
-const DURATION_OPTIONS = DURATIONS.map((d) => ({ label: d, value: d }));
-
-/** UI weekday short codes → backend `dayOfWeek` enum. */
-const DAY_TO_BACKEND: Record<string, string> = {
-  T2: "MONDAY",
-  T3: "TUESDAY",
-  T4: "WEDNESDAY",
-  T5: "THURSDAY",
-  T6: "FRIDAY",
-  T7: "SATURDAY",
-  CN: "SUNDAY",
-};
 
 /* ─── Helpers ─── */
 
@@ -91,16 +66,6 @@ const currency = (v: number) =>
     currency: "VND",
     maximumFractionDigits: 0,
   });
-
-const parseDurationMinutes = (duration: string) => parseInt(duration, 10) || 0;
-
-const addMinutes = (time: string, minutes: number) => {
-  const [h, m] = time.split(":").map(Number);
-  const total = ((h * 60 + m + minutes) % (24 * 60) + 24 * 60) % (24 * 60);
-  const hh = String(Math.floor(total / 60)).padStart(2, "0");
-  const mm = String(total % 60).padStart(2, "0");
-  return `${hh}:${mm}`;
-};
 
 /* ─── Modal ─── */
 
@@ -320,15 +285,7 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
         return;
       }
 
-      const scheduleItems = schedules.flatMap((slot) =>
-        slot.days.map((day) => ({
-          dayOfWeek: DAY_TO_BACKEND[day] ?? day,
-          startTime: slot.startTime,
-          endTime: addMinutes(slot.startTime, parseDurationMinutes(slot.duration)),
-          format: slot.format,
-          location: slot.location || undefined,
-        })),
-      );
+      const scheduleItems = toBackendSchedules(schedules);
       if (scheduleItems.length) {
         await createBulk.mutateAsync({
           classId: created.id,
@@ -345,43 +302,6 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
       setIsSubmitting(false);
     }
   };
-
-  /* schedule handlers */
-  const addSchedule = () =>
-    setSchedules((p) => [
-      ...p,
-      {
-        days: [],
-        startTime: "08:00",
-        duration: "90 phút",
-        format: classFormat,
-        location: (classFormat === "ONLINE"
-          ? onlineLocation
-          : offlineLocation
-        ).trim(),
-      },
-    ]);
-  const removeSchedule = (i: number) =>
-    setSchedules((p) => p.filter((_, idx) => idx !== i));
-  const updateSchedule = (
-    i: number,
-    f: Exclude<keyof ScheduleSlot, "days">,
-    v: string,
-  ) =>
-    setSchedules((p) => p.map((s, idx) => (idx === i ? { ...s, [f]: v } : s)));
-  const toggleScheduleDay = (i: number, day: string) =>
-    setSchedules((p) =>
-      p.map((s, idx) =>
-        idx === i
-          ? {
-              ...s,
-              days: s.days.includes(day)
-                ? s.days.filter((d) => d !== day)
-                : [...s.days, day],
-            }
-          : s,
-      ),
-    );
 
   if (!open) return null;
 
@@ -789,106 +709,14 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
               {/* Left: form */}
               <div className="space-y-7 lg:col-span-3">
-                {/* Schedule slots */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-[#9AAEA9] dark:text-muted-foreground">
-                        {copy.create.step3.scheduleSectionLabel}
-                      </p>
-                      <p className="text-xs text-[#9AAEA9] dark:text-muted-foreground">
-                        {copy.create.step3.scheduleCountSuffix(
-                          selectedDays.length,
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <FieldError msg={errors.schedule} />
-
-                  <div className="space-y-3">
-                    {schedules.map((slot, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-[#E7EEEC] dark:border-border bg-[#F3F7F5]/50 dark:bg-muted/50 p-4"
-                      >
-                        <div className="mb-3 flex items-center justify-between">
-                          <span className="text-xs font-medium text-[#9AAEA9] dark:text-muted-foreground">
-                            {copy.create.step3.scheduleSlotLabel(idx + 1)}
-                          </span>
-                          {schedules.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => removeSchedule(idx)}
-                              className="flex size-6 items-center justify-center rounded text-[#9AAEA9] dark:text-muted-foreground hover:bg-red-50 hover:text-red-500 transition-colors"
-                            >
-                              <DeleteIcon />
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Day buttons */}
-                        <div className="flex flex-wrap gap-1.5 mb-3">
-                          {DAYS.map((day) => (
-                            <button
-                              key={day}
-                              type="button"
-                              onClick={() => toggleScheduleDay(idx, day)}
-                              className="flex h-8 w-9 items-center justify-center rounded-lg text-xs font-medium transition-colors"
-                              style={
-                                slot.days.includes(day)
-                                  ? { background: BRAND, color: "#fff" }
-                                  : {
-                                      background: "#E7EEEC",
-                                      color: "#16302b",
-                                    }
-                              }
-                            >
-                              {day}
-                            </button>
-                          ))}
-                        </div>
-
-                        {/* Time + Duration */}
-                        <div className="flex gap-3">
-                          <div className="flex-1 space-y-1">
-                            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#9AAEA9] dark:text-muted-foreground">
-                              {copy.create.step3.startTimeLabel}
-                            </p>
-                            <TimePicker
-                              value={slot.startTime}
-                              onValueChange={(v) =>
-                                updateSchedule(idx, "startTime", v)
-                              }
-                              className="h-10!"
-                            />
-                          </div>
-                          <div className="flex-1 space-y-1">
-                            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#9AAEA9] dark:text-muted-foreground">
-                              {copy.create.step3.durationLabel}
-                            </p>
-                            <Select
-                              value={slot.duration}
-                              onValueChange={(v) =>
-                                updateSchedule(idx, "duration", v)
-                              }
-                              options={DURATION_OPTIONS}
-                              className="[&>button]:h-10"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={addSchedule}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#E7EEEC] dark:border-border bg-white dark:bg-card py-3 text-sm font-medium text-[#9AAEA9] dark:text-muted-foreground hover:border-[#0E9F8E]/50 hover:text-[#0E9F8E] hover:dark:text-[#2DD4BF] hover:bg-[#E4F6EF] dark:hover:bg-primary-light transition-colors"
-                  >
-                    <Plus className="size-4" />
-                    {copy.create.step3.addSlotButton}
-                  </button>
-                </div>
+                <ScheduleSlotsEditor
+                  schedules={schedules}
+                  onChange={setSchedules}
+                  copy={copy.create.step3}
+                  error={errors.schedule}
+                  defaultFormat={classFormat}
+                  defaultLocation={(classFormat === "ONLINE" ? onlineLocation : offlineLocation).trim()}
+                />
 
                 {/* Course duration */}
                 <div className="space-y-3">

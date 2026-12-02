@@ -49,6 +49,12 @@ import UsageGuides, {
   type UsageGuideStep,
 } from "@/components/ui/usage-guide.ui";
 import { Pagination } from "@/components/ui/pagination.ui";
+import {
+  TABLE_CARD_CLASS,
+  TABLE_FOOTER_CLASS,
+  TABLE_HEAD_ROW_CLASS,
+  TABLE_ROW_CLASS,
+} from "@/components/ui/data-table.ui";
 import { DeleteIcon } from "@/components/ui/delete-icon.ui";
 
 /* ─── avatar colour by subject prefix ─── */
@@ -381,10 +387,10 @@ export default function StudentsPage() {
       </div>
 
       {/* ── Table ── */}
-      <div className="overflow-hidden rounded-xl border border-[#E7EEEC] dark:border-border bg-white dark:bg-card shadow-sm">
+      <div className={TABLE_CARD_CLASS}>
         <Table>
           <TableHeader>
-            <TableRow className="bg-muted/30">
+            <TableRow className={TABLE_HEAD_ROW_CLASS}>
               {columnHeaders.map((col, i) => (
                   <TableHead
                     key={col}
@@ -399,7 +405,7 @@ export default function StudentsPage() {
               {students.map((s, i) => (
                 <TableRow
                   key={s.id}
-                  className="hover:bg-muted/30 transition-colors"
+                  className={TABLE_ROW_CLASS}
                 >
                   {/* STT */}
                   <TableCell className="text-center text-muted-foreground font-medium">
@@ -576,12 +582,11 @@ export default function StudentsPage() {
           </Table>
 
         {/* Pagination */}
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          className="border-t border-[#EEF3F1] dark:border-border-light px-4 py-3"
-        />
+        {totalPages > 1 && (
+          <div className={TABLE_FOOTER_CLASS}>
+            <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+          </div>
+        )}
       </div>
 
       {/* ── Add student dialog ── */}

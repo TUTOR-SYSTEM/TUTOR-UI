@@ -139,6 +139,9 @@ export type StudentsDictionary = {
     similarGroup: string;
     /** Shown once an existing parent is picked: siblings share that parent. */
     linkedHint: string;
+    selectLabel: string;
+    selectHint: string;
+    selectNone: string;
   };
   validation: StudentValidationMessages;
   addDialog: {
@@ -398,6 +401,9 @@ const vi: StudentsDictionary = {
     similarGroup: "Phụ huynh gần giống",
     linkedHint:
       "Đã chọn phụ huynh có sẵn: học sinh này sẽ dùng chung phụ huynh với các anh/chị/em khác. Sửa tên để tạo phụ huynh mới.",
+    selectLabel: "Phụ huynh có sẵn",
+    selectHint: "Chọn để học sinh dùng chung phụ huynh; bỏ chọn để nhập phụ huynh mới.",
+    selectNone: "— Chọn phụ huynh —",
   },
   validation: {
     required: "Vui lòng nhập thông tin này",
@@ -676,6 +682,9 @@ const en: StudentsDictionary = {
     similarGroup: "Similar names",
     linkedHint:
       "Existing parent selected: this student will share the parent with their siblings. Edit the name to create a new parent instead.",
+    selectLabel: "Existing parent",
+    selectHint: "Pick to share a parent with siblings; leave empty to enter a new parent.",
+    selectNone: "— Select parent —",
   },
   validation: {
     required: "This field is required",

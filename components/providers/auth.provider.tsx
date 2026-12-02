@@ -61,6 +61,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const accessToken = useAuthStore((s) => s.accessToken);
   const setUser = useAuthStore((s) => s.setUser);
   const setSessionChecked = useAuthStore((s) => s.setSessionChecked);
+  const setMustChangePasswordRequired = useAuthStore((s) => s.setMustChangePasswordRequired);
   const clearAuth = useAuthStore((s) => s.clearAuth);
 
   useEffect(() => {
@@ -90,6 +91,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           clearAuth();
           return;
         }
+        // Phiên hợp lệ nhưng phải đổi mật khẩu trước: profile bị chặn, nên báo guard qua cờ riêng.
+        if (err instanceof ApiError && err.statusCode === 403 && err.message === "MUST_CHANGE_PASSWORD") {
+          setMustChangePasswordRequired(true);
+        }
         setSessionChecked(true);
       }
     };
@@ -99,7 +104,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       cancelled = true;
     };
-  }, [hasHydrated, accessToken, setUser, setSessionChecked, clearAuth]);
+  }, [hasHydrated, accessToken, setUser, setSessionChecked, setMustChangePasswordRequired, clearAuth]);
 
   const { isAuthenticated } = useAuth();
 

@@ -1235,16 +1235,10 @@ export const SessionDetailPage = ({
                         e.target.value = "";
                       }}
                     />
-                    {/* Bài tập chỉ thêm sau khi buổi học kết thúc (học sinh nộp sau đó). */}
-                    {!isCompleted && (
-                      <p className="text-center text-xs text-muted-foreground">
-                        Thêm bài tập sau khi buổi học kết thúc
-                      </p>
-                    )}
                     <Button
                       variant="outline"
                       onClick={() => exerciseFileInputRef.current?.click()}
-                      disabled={!isCompleted || uploadingType !== null}
+                      disabled={isCompleted || uploadingType !== null}
                       loading={uploadingType === "exercise"}
                       className="h-auto w-full gap-1.5 border-dashed py-2 text-sm text-muted-foreground hover:border-primary hover:text-primary"
                     >

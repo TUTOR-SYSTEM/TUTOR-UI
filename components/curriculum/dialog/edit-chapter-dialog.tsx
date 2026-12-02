@@ -95,7 +95,7 @@ export function EditChapterDialog({ chapter, onClose, onSaved }: Props) {
             </span>
           </Label>
           <textarea
-            rows={2}
+            rows={6}
             placeholder={t.createChapterModal.descriptionPlaceholder}
             value={desc}
             onChange={(e) => setDesc(e.target.value)}

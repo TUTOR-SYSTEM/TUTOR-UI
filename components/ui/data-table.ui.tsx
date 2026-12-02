@@ -14,6 +14,17 @@ import {
   TableRow,
 } from "@/components/ui/table.ui";
 
+/**
+ * Style bảng dùng chung cho các trang list của admin (tutors/parents/students/all-classes):
+ * card bọc ngoài, header, hàng và footer phân trang. Dùng token theme, không hardcode hex.
+ */
+export const TABLE_CARD_CLASS =
+  "overflow-hidden rounded-xl border border-border bg-card shadow-sm";
+export const TABLE_HEAD_ROW_CLASS = "border-b border-border bg-muted/30 [&>th]:px-4";
+export const TABLE_ROW_CLASS =
+  "border-b border-border-light last:border-0 transition-colors hover:bg-muted/30 [&>td]:px-4 [&>td]:py-3.5";
+export const TABLE_FOOTER_CLASS = "border-t border-border px-4 py-3";
+
 /** Căn ngang của cột (áp dụng cho cả header và cell). Mặc định `left`. */
 export type DataTableAlign = "left" | "center" | "right";
 

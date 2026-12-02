@@ -18,6 +18,8 @@ export type AuthState = {
   user: ApiUser | null;
   /** Đã xử lý xong bước kiểm tra session (sau khi tải profile). Không persist. */
   sessionChecked: boolean;
+  /** Server từ chối profile vì phải đổi mật khẩu lần đầu (403 MUST_CHANGE_PASSWORD). Không persist. */
+  mustChangePasswordRequired: boolean;
 };
 
 export type AuthActions = {
@@ -28,6 +30,7 @@ export type AuthActions = {
   patchAccessToken: (accessToken: string) => void;
   setUser: (user: ApiUser) => void;
   setSessionChecked: (checked: boolean) => void;
+  setMustChangePasswordRequired: (required: boolean) => void;
   clearAuth: () => void;
 };
 
@@ -35,6 +38,7 @@ const initialState: AuthState = {
   accessToken: null,
   user: null,
   sessionChecked: false,
+  mustChangePasswordRequired: false,
 };
 
 export const useAuthStore = create<AuthState & AuthActions>()(
@@ -45,7 +49,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
 
         startSession: (accessToken) =>
           set(
-            { accessToken, user: null, sessionChecked: false },
+            { accessToken, user: null, sessionChecked: false, mustChangePasswordRequired: false },
             false,
             "auth/startSession",
           ),
@@ -60,6 +64,9 @@ export const useAuthStore = create<AuthState & AuthActions>()(
 
         setSessionChecked: (sessionChecked) =>
           set({ sessionChecked }, false, "auth/setSessionChecked"),
+
+        setMustChangePasswordRequired: (mustChangePasswordRequired) =>
+          set({ mustChangePasswordRequired }, false, "auth/setMustChangePasswordRequired"),
 
         clearAuth: () => {
           // Xóa key localStorage của thiết kế cũ (refresh token / bản sao access token).

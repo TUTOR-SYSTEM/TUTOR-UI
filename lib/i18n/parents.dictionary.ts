@@ -1,11 +1,21 @@
 import type { Language } from "@/types";
 
 export type ParentsDictionary = {
-  title: string;
-  subtitle: string;
+  addButton: string;
+  addDialog: {
+    title: string;
+    subtitle: string;
+    password: string;
+    passwordHint: string;
+    contactHint: string;
+    contactRequired: string;
+    submit: string;
+    toastSuccess: string;
+    toastError: string;
+  };
   searchPlaceholder: string;
-  addHint: string;
   columns: {
+    index: string;
     name: string;
     email: string;
     phone: string;
@@ -65,11 +75,21 @@ export type ParentsDictionary = {
 
 export const parentsDictionary: Record<Language, ParentsDictionary> = {
   vi: {
-    title: "Quản lý phụ huynh",
-    subtitle: "Tài khoản phụ huynh và đặt lại mật khẩu cho phụ huynh",
+    addButton: "Thêm phụ huynh",
+    addDialog: {
+      title: "Thêm phụ huynh",
+      subtitle: "Tạo tài khoản phụ huynh mới",
+      password: "Mật khẩu",
+      passwordHint: "Để trống để hệ thống tự tạo mật khẩu",
+      contactHint: "Nhập email hoặc số điện thoại (cần ít nhất một)",
+      contactRequired: "Vui lòng nhập email hoặc số điện thoại",
+      submit: "Tạo phụ huynh",
+      toastSuccess: "Đã tạo phụ huynh",
+      toastError: "Không thể tạo phụ huynh",
+    },
     searchPlaceholder: "Tìm theo tên, email, SĐT...",
-    addHint: "Phụ huynh được tạo khi thêm học sinh mới.",
     columns: {
+      index: "STT",
       name: "Phụ huynh",
       email: "Email",
       phone: "Số điện thoại",
@@ -127,11 +147,21 @@ export const parentsDictionary: Record<Language, ParentsDictionary> = {
     },
   },
   en: {
-    title: "Parent management",
-    subtitle: "Parent accounts and password reset",
+    addButton: "Add parent",
+    addDialog: {
+      title: "Add parent",
+      subtitle: "Create a new parent account",
+      password: "Password",
+      passwordHint: "Leave blank to auto-generate a password",
+      contactHint: "Enter an email or a phone number (at least one)",
+      contactRequired: "Enter an email or a phone number",
+      submit: "Create parent",
+      toastSuccess: "Parent created",
+      toastError: "Could not create parent",
+    },
     searchPlaceholder: "Search name, email, phone...",
-    addHint: "Parents are created when a new student is added.",
     columns: {
+      index: "No.",
       name: "Parent",
       email: "Email",
       phone: "Phone",
