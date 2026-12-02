@@ -89,12 +89,13 @@ export function EditLessonDialog({ lesson, onClose, onSaved }: Props) {
         </FormField>
         <div className="flex flex-col gap-1.5">
           <Label className="font-medium">{t.editLessonModal.descriptionLabel}</Label>
-          <Input
-            type="text"
+          <textarea
+            rows={6}
             placeholder={t.lesson.descriptionPlaceholder}
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
             disabled={save.isPending}
+            className="w-full resize-none rounded-md border border-input bg-surface-container-lowest px-3 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary"
           />
         </div>
       </div>

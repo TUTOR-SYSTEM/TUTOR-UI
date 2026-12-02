@@ -19,7 +19,14 @@ import { DeleteClassDialog } from "@/components/classes/dialog/delete-class-dial
 import { EditClassDialog } from "@/components/classes/dialog/edit-class-dialog";
 import { Button } from "@/components/ui/button.ui";
 import { Dialog } from "@/components/ui/dialog-form.ui";
-import { DataTable, type DataTableColumn } from "@/components/ui/data-table.ui";
+import {
+  DataTable,
+  TABLE_CARD_CLASS,
+  TABLE_FOOTER_CLASS,
+  TABLE_HEAD_ROW_CLASS,
+  TABLE_ROW_CLASS,
+  type DataTableColumn,
+} from "@/components/ui/data-table.ui";
 import { Input } from "@/components/ui/input.ui";
 import { Label } from "@/components/ui/label.ui";
 import { Pagination } from "@/components/ui/pagination.ui";
@@ -136,8 +143,9 @@ export function AllClassesList() {
       key: "index",
       header: copy.columns.index,
       width: "56px",
+      align: "center",
       headerClassName: HEAD,
-      cellClassName: CELL,
+      cellClassName: `${CELL} font-medium text-muted-foreground`,
       render: (_row, i) => (page - 1) * PAGE_SIZE + i + 1,
     },
     {
@@ -311,8 +319,10 @@ export function AllClassesList() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      <div className={TABLE_CARD_CLASS}>
         <DataTable
+          headerRowClassName={TABLE_HEAD_ROW_CLASS}
+          rowClassName={TABLE_ROW_CLASS}
           data={classes}
           columns={columns}
           rowKey={(row) => row.id}
@@ -322,7 +332,7 @@ export function AllClassesList() {
           emptyMessage={copy.empty}
         />
         {totalPages > 1 && (
-          <div className="border-t border-border px-4 py-3">
+          <div className={TABLE_FOOTER_CLASS}>
             <Pagination
               page={page}
               totalPages={totalPages}

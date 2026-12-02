@@ -14,7 +14,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { useUserActions } from "@/lib/services/user.service";
 import { SectionHeading } from "@/components/ui/section-heading.ui";
-import { Separator } from "@/components/ui/separator.ui";
+// import { Separator } from "@/components/ui/separator.ui"; // TODO: bỏ comment cùng khối "Phiên đăng nhập" bên dưới
 import { SocialAccounts } from "@/components/settings/social-accounts";
 import type { SettingsDictionary } from "@/lib/i18n/settings.dictionary";
 
@@ -201,6 +201,7 @@ export function SecurityPanel() {
         </div>
       </div>
 
+      {/* TODO: tạm ẩn phần "Phiên đăng nhập" (dữ liệu mẫu, chưa có API) — bỏ comment khi có API phiên
       <Separator className="my-6" />
       <SectionHeading>{copy.sessionsTitle}</SectionHeading>
 
@@ -241,6 +242,7 @@ export function SecurityPanel() {
       >
         {copy.signOutAll}
       </Button>
+      */}
     </div>
   );
 }

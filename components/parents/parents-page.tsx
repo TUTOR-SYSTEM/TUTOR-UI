@@ -4,17 +4,25 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Check, KeyRound, Pencil, Search, Trash2 } from "lucide-react";
+import { Check, KeyRound, Pencil, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button.ui";
-import { DataTable, type DataTableColumn } from "@/components/ui/data-table.ui";
+import {
+  DataTable,
+  TABLE_CARD_CLASS,
+  TABLE_FOOTER_CLASS,
+  TABLE_HEAD_ROW_CLASS,
+  TABLE_ROW_CLASS,
+  type DataTableColumn,
+} from "@/components/ui/data-table.ui";
 import { Dialog } from "@/components/ui/dialog-form.ui";
 import { FormField } from "@/components/ui/form-field.ui";
 import { Input } from "@/components/ui/input.ui";
 import { Pagination } from "@/components/ui/pagination.ui";
 import { getErrorMessage } from "@/lib/axios";
+import { cn } from "@/lib/utils";
 import { PARENTS_QUERY_KEY, useParentActions } from "@/lib/services/parent.service";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog.ui";
 import { useParentsCopy } from "@/hooks/useParentsCopy.hook";
@@ -22,7 +30,7 @@ import { useTutorsCopy } from "@/hooks/useTutorsCopy.hook";
 import { useLocale } from "@/hooks/useLocale.hook";
 import { formatPersonName } from "@/lib/format/person-name";
 import { buildTutorPasswordSchema } from "@/lib/validation/tutor-form.schema";
-import type { ApiParent, ParentUpdatePayload } from "@/types";
+import type { ApiParent, ParentCreatePayload, ParentUpdatePayload } from "@/types";
 
 const PAGE_SIZE = 10;
 
@@ -42,9 +50,10 @@ export function ParentsPage() {
   const [target, setTarget] = useState<ApiParent | null>(null);
   const [editTarget, setEditTarget] = useState<ApiParent | null>(null);
   const [deleteTargetRow, setDeleteTargetRow] = useState<ApiParent | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const queryClient = useQueryClient();
 
-  const { list, setPassword, updateParent, deleteParent } = useParentActions({
+  const { list, createParent, setPassword, updateParent, deleteParent } = useParentActions({
     list: { page, limit: PAGE_SIZE, search },
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: PARENTS_QUERY_KEY });
@@ -53,6 +62,14 @@ export function ParentsPage() {
   const totalPages = payload?.pagination.totalPages ?? 1;
 
   const columns: DataTableColumn<ApiParent>[] = [
+    {
+      key: "index",
+      header: copy.columns.index,
+      width: "56px",
+      align: "center",
+      cellClassName: "font-medium text-muted-foreground",
+      render: (_p, i) => String((page - 1) * PAGE_SIZE + i + 1).padStart(2, "0"),
+    },
     {
       key: "name",
       header: copy.columns.name,
@@ -76,7 +93,14 @@ export function ParentsPage() {
       key: "status",
       header: copy.columns.status,
       render: (p) => (
-        <span className={p.isActive ? "text-emerald-600" : "text-rose-500"}>
+        <span
+          className={cn(
+            "inline-flex rounded-md px-2.5 py-0.5 text-xs font-semibold",
+            p.isActive
+              ? "bg-[#E4F6EF] text-[#0B7A6D] dark:bg-primary-light dark:text-[#5EEAD4]"
+              : "bg-[#FEE2E2] text-[#DC2626] dark:bg-[#ef4444]/15 dark:text-red-400",
+          )}
+        >
           {p.isActive ? copy.statusActive : copy.statusInactive}
         </span>
       ),
@@ -86,10 +110,10 @@ export function ParentsPage() {
       header: copy.columns.actions,
       align: "center",
       render: (p) => (
-        <div className="flex items-center justify-center gap-1">
+        <div className="flex items-center justify-center gap-1.5">
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={copy.actions.edit}
             title={copy.actions.edit}
             onClick={() => setEditTarget(p)}
@@ -98,7 +122,7 @@ export function ParentsPage() {
           </Button>
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={copy.actions.changePassword}
             title={copy.actions.changePassword}
             onClick={() => setTarget(p)}
@@ -107,7 +131,7 @@ export function ParentsPage() {
           </Button>
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             aria-label={copy.actions.delete}
             title={copy.actions.delete}
             className="text-rose-500 hover:text-rose-600"
@@ -122,14 +146,9 @@ export function ParentsPage() {
 
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold text-foreground">{copy.title}</h1>
-        <p className="text-sm text-muted-foreground">{copy.subtitle}</p>
-        <p className="text-xs text-muted-foreground">{copy.addHint}</p>
-      </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-3">
       <form
-        className="relative max-w-sm"
+        className="relative w-full max-w-sm"
         onSubmit={(e) => {
           e.preventDefault();
           setPage(1);
@@ -145,8 +164,34 @@ export function ParentsPage() {
           aria-label={copy.searchPlaceholder}
         />
       </form>
+        <Button type="button" onClick={() => setAddOpen(true)} className="w-auto! gap-1.5 px-4">
+          <Plus className="size-4" />
+          {copy.addButton}
+        </Button>
+      </div>
 
+      {addOpen && (
+        <AddParentDialog
+          loading={createParent.isPending}
+          onClose={() => setAddOpen(false)}
+          onSubmit={(body) =>
+            createParent.mutate(body, {
+              onSuccess: () => {
+                toast.success(copy.addDialog.toastSuccess);
+                setAddOpen(false);
+                setPage(1);
+                void refresh();
+              },
+              onError: (err) => toast.error(getErrorMessage(err, copy.addDialog.toastError)),
+            })
+          }
+        />
+      )}
+
+      <div className={TABLE_CARD_CLASS}>
       <DataTable
+        headerRowClassName={TABLE_HEAD_ROW_CLASS}
+        rowClassName={TABLE_ROW_CLASS}
         data={parents}
         columns={columns}
         rowKey={(p) => p.id}
@@ -157,8 +202,11 @@ export function ParentsPage() {
       />
 
       {totalPages > 1 && (
-        <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        <div className={TABLE_FOOTER_CLASS}>
+          <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        </div>
       )}
+      </div>
 
       {editTarget && (
         <EditParentDialog
@@ -305,6 +353,89 @@ function SetParentPasswordDialog({
             placeholder={t.passwordPlaceholder}
             invalid={!!errors.confirm}
           />
+        </FormField>
+      </form>
+    </Dialog>
+  );
+}
+
+function AddParentDialog({
+  onClose,
+  onSubmit,
+  loading,
+}: {
+  onClose: () => void;
+  onSubmit: (body: ParentCreatePayload) => void;
+  loading: boolean;
+}) {
+  const copy = useParentsCopy();
+  const t = copy.addDialog;
+  const e = copy.editDialog;
+  const schema = useMemo(
+    () =>
+      z.object({
+        lastName: z.string().trim().min(1, e.required),
+        firstName: z.string().trim().min(1, e.required),
+        email: z
+          .string()
+          .trim()
+          .refine((v) => v === "" || z.email().safeParse(v).success, { message: e.emailInvalid }),
+        phone: z.string().trim().max(20),
+        password: z.string(),
+      })
+      .refine((v) => v.email !== "" || v.phone !== "", {
+        message: t.contactRequired,
+        path: ["phone"],
+      }),
+    [e.required, e.emailInvalid, t.contactRequired],
+  );
+  type AddForm = z.infer<typeof schema>;
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<AddForm>({
+    resolver: zodResolver(schema),
+    defaultValues: { lastName: "", firstName: "", email: "", phone: "", password: "" },
+  });
+
+  return (
+    <Dialog
+      isOpen
+      icon={UserPlus}
+      title={t.title}
+      subtitle={t.subtitle}
+      className="max-w-md"
+      cancelText={e.cancel}
+      onCancel={onClose}
+      submitText={t.submit}
+      submitIcon={Check}
+      onSubmit={handleSubmit((v) =>
+        onSubmit({
+          lastName: v.lastName,
+          firstName: v.firstName,
+          ...(v.email ? { email: v.email } : {}),
+          ...(v.phone ? { phone: v.phone } : {}),
+          ...(v.password ? { password: v.password } : {}),
+        }),
+      )}
+      loading={loading}
+    >
+      <form noValidate className="flex flex-col gap-4">
+        <FormField label={e.lastName} required error={errors.lastName?.message}>
+          <Input {...register("lastName")} invalid={!!errors.lastName} autoFocus />
+        </FormField>
+        <FormField label={e.firstName} required error={errors.firstName?.message}>
+          <Input {...register("firstName")} invalid={!!errors.firstName} />
+        </FormField>
+        <FormField label={e.email} error={errors.email?.message}>
+          <Input type="email" autoComplete="off" {...register("email")} invalid={!!errors.email} />
+        </FormField>
+        <FormField label={e.phone} hint={t.contactHint} error={errors.phone?.message}>
+          <Input type="tel" {...register("phone")} invalid={!!errors.phone} />
+        </FormField>
+        <FormField label={t.password} hint={t.passwordHint}>
+          <Input type="password" autoComplete="new-password" {...register("password")} />
         </FormField>
       </form>
     </Dialog>

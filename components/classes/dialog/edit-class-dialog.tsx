@@ -49,6 +49,14 @@ import {
   studentDisplayName,
 } from "@/components/classes/components/student-search-dropdown";
 import { invalidateClassRelatedQueries } from "@/lib/services/class.service";
+import { useScheduleActions } from "@/lib/services/schedule.service";
+import {
+  ScheduleSlotsEditor,
+  scheduleKey,
+  slotsFromSchedules,
+  toBackendSchedules,
+} from "@/components/classes/components/schedule-slots-editor";
+import type { ApiSchedule, ScheduleSlot } from "@/types/schedule.types";
 
 /* ─── Constants (match create-class-modal) ─── */
 
@@ -131,6 +139,37 @@ export function EditClassDialog({ classItem, onClose }: ClassesProps) {
   );
   const queryClient = useQueryClient();
   const prevClassItemRef = useRef(classItem);
+
+  /* weekly schedule: existing rows are loaded, edited as slots, and diffed on save */
+  const scheduleActions = useScheduleActions({
+    classId: classItem?.id,
+    byClassOptions: { enabled: open && !!classItem?.id },
+  });
+  const existingSchedules = scheduleActions.byClass.data;
+  const schedulesUpdatedAt = scheduleActions.byClass.dataUpdatedAt;
+  const [schedules, setSchedules] = useState<ScheduleSlot[]>([]);
+  const [originalSchedules, setOriginalSchedules] = useState<ApiSchedule[]>([]);
+  const [loadedStamp, setLoadedStamp] = useState<number | undefined>(undefined);
+  // Khi dữ liệu lịch tải xong (hoặc làm mới), đồng bộ lại các khung lịch trong form.
+  if (scheduleActions.byClass.isSuccess && schedulesUpdatedAt !== loadedStamp) {
+    setLoadedStamp(schedulesUpdatedAt);
+    setOriginalSchedules(existingSchedules ?? []);
+    setSchedules(slotsFromSchedules(existingSchedules ?? []));
+  }
+
+  /** Deletes rows removed from the slots and creates rows that are new. Unchanged rows are kept as they are. */
+  const syncSchedules = async (classId: string) => {
+    if (!scheduleActions.byClass.isSuccess) return;
+    const desired = toBackendSchedules(schedules);
+    const existing = originalSchedules;
+    const desiredKeys = new Set(desired.map((d) => scheduleKey(d)));
+    const existingKeys = new Set(existing.map((s) => scheduleKey(s)));
+    const toDelete = existing.filter((s) => !desiredKeys.has(scheduleKey(s)));
+    const toCreate = desired.filter((d) => !existingKeys.has(scheduleKey(d)));
+    for (const s of toDelete) await scheduleActions.delete.mutateAsync(s.id);
+    if (toCreate.length)
+      await scheduleActions.createBulk.mutateAsync({ classId, schedules: toCreate });
+  };
 
   const STATUS_OPTIONS = [
     { label: copy.edit.statusOpen, value: "OPEN" },
@@ -303,7 +342,12 @@ export function EditClassDialog({ classItem, onClose }: ClassesProps) {
     unknown,
     Record<string, unknown>
   >((payload) => `/classes/${payload.id}`, {
-    onSuccess: () => {
+    onSuccess: async () => {
+      try {
+        if (classItem) await syncSchedules(classItem.id);
+      } catch (err) {
+        toast.error(getErrorMessage(err, copy.edit.toastErrorFallback));
+      }
       void invalidateClassRelatedQueries(queryClient);
       toast.success(copy.edit.toastSuccess);
       onClose();
@@ -725,6 +769,14 @@ export function EditClassDialog({ classItem, onClose }: ClassesProps) {
                   )}
             </p>
           </div>
+
+          <ScheduleSlotsEditor
+            schedules={schedules}
+            onChange={setSchedules}
+            copy={copy.create.step3}
+            defaultFormat={form.format}
+            defaultLocation={(form.format === "ONLINE" ? form.onlineLocation : form.offlineLocation).trim()}
+          />
 
           {/* Teaching type toggle */}
           <div className="grid grid-cols-2 gap-3">

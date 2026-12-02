@@ -35,6 +35,7 @@ import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { cn } from "@/lib/utils";
 import { ImagePreview } from "@/components/common/image-preview";
 import { useCurrentUserId } from "@/hooks/useCurrentUserId";
+import { useGet } from "@/lib/axios/query";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { StagedFileTile } from "../components/staged-file-tile";
 import type {
@@ -173,7 +174,20 @@ export const ExerciseSubmitPage = ({
     [exercises],
   );
 
-  const tutorId = session?.tutorId ?? session?.class.tutorId ?? null;
+  /* Gia sư của lớp: lấy từ buổi học, hoặc từ /watches (học sinh luôn gọi được endpoint này). */
+  const { data: watchRaw } = useGet(
+    ["class-watch", classId],
+    `/classes/${classId}/watches`,
+    { enabled: !!classId && !!studentId },
+  );
+  const watchTutorId =
+    unwrapApiData<{ tutor?: { id?: string } | null }>(watchRaw)?.tutor?.id ?? null;
+  const tutorId =
+    session?.tutorId ??
+    session?.class?.tutorId ??
+    session?.tutor?.id ??
+    watchTutorId ??
+    null;
 
   /* ── Tutor name: lấy từ chi tiết buổi (học sinh không gọi được GET /users/get-by-field) ── */
   const sessionTutor = session?.tutor;
@@ -254,7 +268,19 @@ export const ExerciseSubmitPage = ({
       return;
     }
     if (!studentId || !tutorId) {
-      toast.error("Thiếu thông tin học sinh hoặc gia sư");
+      console.warn("[exercise-submit] missing ids", {
+        studentId,
+        tutorId,
+        sessionTutorId: session?.tutorId,
+        classTutorId: session?.class?.tutorId,
+        sessionTutor: session?.tutor?.id,
+        watchTutorId,
+      });
+      toast.error(
+        !studentId
+          ? "Thiếu thông tin học sinh (không đọc được tài khoản đang đăng nhập)"
+          : "Thiếu thông tin gia sư của buổi học",
+      );
       return;
     }
     setSubmitting(true);

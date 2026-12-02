@@ -113,11 +113,16 @@ export function LessonRow({
           {String(index + 1).padStart(2, "0")}
         </TableCell>
 
-        <TableCell className="px-4 py-3.5">
+        <TableCell className="w-full max-w-0 px-4 py-3.5">
           <div className="min-w-0 pr-4">
-            <p className="text-sm font-medium leading-snug">{lesson.title}</p>
+            <p className="truncate text-sm font-medium leading-snug" title={lesson.title}>
+              {lesson.title}
+            </p>
             {lesson.description && (
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              <p
+                className="mt-0.5 truncate text-xs text-muted-foreground"
+                title={lesson.description}
+              >
                 {lesson.description}
               </p>
             )}
@@ -125,7 +130,7 @@ export function LessonRow({
         </TableCell>
 
         <TableCell className="px-4 py-3.5">
-          <span className="inline-block rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-xs font-medium text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-400">
+          <span className="inline-block whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-xs font-medium text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-400">
             {lessonCode}
           </span>
         </TableCell>

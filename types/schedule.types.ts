@@ -63,3 +63,12 @@ export type ViewMode = "month" | "week" | "day";
 
 /** Row lịch học trả về từ `GET /schedules*` (gồm thông tin lớp). */
 export type ScheduleItem = ApiSchedule;
+
+/** Một khung lịch trong form: các thứ trong tuần dùng chung giờ, thời lượng, hình thức và địa điểm. */
+export type ScheduleSlot = {
+  days: string[];
+  startTime: string;
+  duration: string;
+  format: ScheduleFormat;
+  location: string;
+};
