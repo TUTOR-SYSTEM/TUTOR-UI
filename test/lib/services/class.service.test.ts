@@ -118,9 +118,9 @@ describe("class.service", () => {
       ]);
     });
 
-    // KNOWN BUG: `unwrapApiData(...) ?? []` never falls back to [] because unwrapApiData
-    // returns the whole envelope when `data` is null. Remove `.fails` once fixed.
-    it.fails("returns an empty array for students when the payload data is null", () => {
+    // Fixed: the students selector now checks `Array.isArray` so a `data: null`
+    // envelope falls back to [] instead of returning the whole envelope object.
+    it("returns an empty array for students when the payload data is null", () => {
       const students = useClassActions({ studentsClassId: "c1" })
         .students as unknown as Captured;
       expect(students.options.select({ statusCode: 200, data: null })).toEqual([]);

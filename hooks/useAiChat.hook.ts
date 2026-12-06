@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { getErrorMessage } from "@/lib/axios";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { usePost } from "@/lib/axios/query";
+import { useAiChatCopy } from "@/hooks/useAiChatCopy.hook";
+import type { ApiResponse } from "@/types";
 
 export type ChatRole = "user" | "assistant";
 
@@ -23,19 +25,18 @@ interface ChatReply {
   reply: string;
 }
 
-const WELCOME_MESSAGE: ChatMessage = {
-  role: "assistant",
-  content:
-    "Xin chào! Tôi là trợ lý AI. Bạn có thể hỏi tôi về lớp học, lịch học, học phí, bài tập, điểm số hay chương trình học của mình.",
-};
-
 /**
  * Conversation state + send logic for the AI chat widget. Hiển thị lịch sử ở FE; ngữ cảnh
  * hội thoại do server giữ theo userId.
  */
 export function useAiChat() {
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
-  const mutation = usePost<unknown, ChatRequest>("/ai-chat/chat");
+  const copy = useAiChatCopy();
+  const welcomeMessage = useMemo<ChatMessage>(
+    () => ({ role: "assistant", content: copy.page.welcome }),
+    [copy.page.welcome],
+  );
+  const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage]);
+  const mutation = usePost<ApiResponse<ChatReply>, ChatRequest>("/ai-chat/chat");
 
   const sendMessage = useCallback(
     async (raw: string) => {
@@ -51,7 +52,7 @@ export function useAiChat() {
           ...prev,
           {
             role: "assistant",
-            content: reply || "Xin lỗi, tôi chưa có câu trả lời.",
+            content: reply || copy.page.replyFallback,
           },
         ]);
       } catch (error) {
@@ -59,18 +60,18 @@ export function useAiChat() {
           ...prev,
           {
             role: "assistant",
-            content: getErrorMessage(
-              error,
-              "Đã có lỗi xảy ra, vui lòng thử lại sau.",
-            ),
+            content: getErrorMessage(error, copy.page.errorFallback),
           },
         ]);
       }
     },
-    [mutation],
+    [mutation, copy.page.errorFallback, copy.page.replyFallback],
   );
 
-  const reset = useCallback(() => setMessages([WELCOME_MESSAGE]), []);
+  const reset = useCallback(
+    () => setMessages([welcomeMessage]),
+    [welcomeMessage],
+  );
 
   return {
     messages,

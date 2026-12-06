@@ -35,7 +35,7 @@ describe("createMustChangePasswordSchema", () => {
 
   it.each([
     ["too short", "Ab1!"],
-    ["too long", "Abcdefghijklmnopqrstu1!"],
+    ["too long", "A1!" + "a".repeat(98)],
     ["no uppercase", "new-pass-456"],
     ["no lowercase", "NEW-PASS-456"],
     ["no digit", "New-Pass-abc"],

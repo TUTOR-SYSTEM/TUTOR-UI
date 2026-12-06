@@ -9,6 +9,33 @@ import { cn } from "@/lib/utils";
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
+/** Số trang tối đa hiển thị trước khi rút gọn bằng dấu "…". */
+const MAX_VISIBLE_PAGES = 7;
+
+type PageItem = number | "ellipsis-start" | "ellipsis-end";
+
+/**
+ * Trang đầu + các trang quanh trang hiện tại + trang cuối; khoảng ở giữa thay bằng "…"
+ * để thanh phân trang không tràn khi có rất nhiều trang.
+ */
+export function getPageItems(page: number, totalPages: number): PageItem[] {
+  const total = Math.max(1, totalPages);
+  if (total <= MAX_VISIBLE_PAGES) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+
+  const current = Math.min(Math.max(1, page), total);
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+
+  const items: PageItem[] = [1];
+  if (start > 2) items.push("ellipsis-start");
+  for (let p = start; p <= end; p += 1) items.push(p);
+  if (end < total - 1) items.push("ellipsis-end");
+  items.push(total);
+  return items;
+}
+
 export type PaginationProps = {
   page: number;
   totalPages: number;
@@ -66,23 +93,34 @@ function Pagination({
         >
           <ChevronLeft className="size-4" />
         </Button>
-        {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-          <Button
-            key={p}
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => onPageChange(p)}
-            className={cn(
-              "size-8! rounded-lg text-sm font-medium hover:bg-[#F3F7F5] dark:hover:bg-muted",
-              p === page
-                ? "bg-[#0E9F8E]! text-white hover:bg-[#0E9F8E]!"
-                : "text-[#16302b] dark:text-foreground",
-            )}
-          >
-            {p}
-          </Button>
-        ))}
+        {getPageItems(page, totalPages).map((item) =>
+          typeof item === "number" ? (
+            <Button
+              key={item}
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onPageChange(item)}
+              aria-current={item === page ? "page" : undefined}
+              className={cn(
+                "size-8! rounded-lg text-sm font-medium hover:bg-[#F3F7F5] dark:hover:bg-muted",
+                item === page
+                  ? "bg-[#0E9F8E]! text-white hover:bg-[#0E9F8E]!"
+                  : "text-[#16302b] dark:text-foreground",
+              )}
+            >
+              {item}
+            </Button>
+          ) : (
+            <span
+              key={item}
+              aria-hidden
+              className="flex size-8 items-center justify-center text-sm text-[#8AA09B] dark:text-muted-foreground"
+            >
+              …
+            </span>
+          ),
+        )}
         <Button
           type="button"
           variant="ghost"

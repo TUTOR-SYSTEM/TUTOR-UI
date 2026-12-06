@@ -32,8 +32,11 @@ function passwordField(m: TutorValidationMessages) {
     });
 }
 
-/** Mật khẩu tùy chọn: để trống = BE tự sinh; nhập thì vẫn theo rule 8–20 + độ phức tạp. */
-function optionalPasswordField(m: TutorValidationMessages) {
+/**
+ * Mật khẩu tùy chọn: để trống = BE tự sinh; nhập thì vẫn theo rule 8–20 + độ phức tạp.
+ * Dùng chung cho form tạo tài khoản managed (gia sư, phụ huynh) — cùng policy BE.
+ */
+export function optionalPasswordField(m: TutorValidationMessages) {
   return z.union([z.literal(""), passwordField(m)]);
 }
 

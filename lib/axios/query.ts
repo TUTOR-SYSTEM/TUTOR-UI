@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 
 import { axiosInstance } from "@/lib/axios";
+import { unwrapApiData } from "@/lib/axios/api-unwrap";
 
 // ── Raw HTTP helpers ─────────────────────────────────────────────────────────
 
@@ -69,6 +70,51 @@ export function useGet<TRaw = unknown, TData = TRaw>(
     queryFn: () => apiGet<TRaw>(url, params),
     select,
     ...queryOptions,
+  });
+}
+
+/** BE giới hạn `limit` tối đa 100 mỗi trang (gateway schema); lặp trang để lấy đủ bản ghi. */
+const GET_ALL_PAGE_SIZE = 100;
+const GET_ALL_MAX_PAGES = 200;
+
+type PaginatedPayload = { pagination?: { totalPages?: number } };
+
+/**
+ * Lấy toàn bộ bản ghi của một list có phân trang (dropdown, bảng tổng hợp).
+ * `pick` bóc mảng item từ payload của một trang (vd `(p) => p.classes`).
+ */
+export function useGetAll<TItem, TPayload extends PaginatedPayload>(
+  queryKey: readonly unknown[],
+  url: string,
+  options: {
+    params?: Record<string, unknown>;
+    pick: (payload: TPayload) => TItem[];
+    enabled?: boolean;
+    /** Số bản ghi mỗi trang khi lặp (mặc định 100); endpoint giới hạn thấp hơn thì truyền vào. */
+    limit?: number;
+  },
+) {
+  const { params, pick, enabled, limit = GET_ALL_PAGE_SIZE } = options;
+  return useQuery<TItem[], Error>({
+    queryKey,
+    enabled,
+    queryFn: async () => {
+      const items: TItem[] = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const raw = await apiGet<unknown>(url, {
+          ...params,
+          page,
+          limit,
+        });
+        const payload = unwrapApiData<TPayload>(raw);
+        items.push(...pick(payload));
+        totalPages = payload.pagination?.totalPages ?? 1;
+        page += 1;
+      } while (page <= totalPages && page <= GET_ALL_MAX_PAGES);
+      return items;
+    },
   });
 }
 

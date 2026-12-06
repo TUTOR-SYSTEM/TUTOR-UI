@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { ArrowLeft, Mail, MailCheck } from "lucide-react";
 
+import { Button } from "@/components/ui/button.ui";
 import { handleFormApiError } from "@/lib/axios/form-error";
+import { getErrorMessage } from "@/lib/axios/api-error";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { useAuthActions } from "@/lib/services/auth.service";
+import { OTP_RESEND_COOLDOWN_SECONDS } from "@/lib/auth/otp";
 import { AuthSubmitButton, AuthTextField } from "./auth-ui";
 
 type ForgotPasswordFormValues = {
@@ -18,6 +21,14 @@ type ForgotPasswordFormValues = {
 const ForgotPass = () => {
   const { forgotPassword: t, shared } = useAuthCopy();
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const form = useForm<ForgotPasswordFormValues>({
     defaultValues: { email: "" },
@@ -35,6 +46,16 @@ const ForgotPass = () => {
         form.setError,
         t.errorFallback,
       );
+    },
+  };
+
+  const resendOptions = {
+    onSuccess: () => {
+      setResendError(null);
+      setCooldown(OTP_RESEND_COOLDOWN_SECONDS);
+    },
+    onError: (error: Error) => {
+      setResendError(getErrorMessage(error, t.errorFallback));
     },
   };
 
@@ -81,16 +102,25 @@ const ForgotPass = () => {
         </Link>
 
         <div className="flex flex-col gap-3">
-          <button
+          <Button
             type="button"
+            variant="link"
             onClick={() => {
-              forgotPasswordMutation.mutate({ email: sentTo }, mutateOptions);
+              setResendError(null);
+              forgotPasswordMutation.mutate({ email: sentTo }, resendOptions);
             }}
-            disabled={forgotPasswordMutation.isPending}
-            className="text-center text-sm font-medium text-primary transition-colors hover:text-primary-hover disabled:opacity-60"
+            disabled={forgotPasswordMutation.isPending || cooldown > 0}
+            className="h-auto! w-full! text-center text-sm font-medium text-primary transition-colors hover:text-primary-hover hover:no-underline disabled:opacity-60"
           >
-            {t.resend}
-          </button>
+            {cooldown > 0
+              ? t.resendIn.replace("{s}", String(cooldown))
+              : t.resend}
+          </Button>
+          {resendError ? (
+            <p className="text-center text-xs text-destructive">
+              {resendError}
+            </p>
+          ) : null}
         </div>
 
         <Link

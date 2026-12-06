@@ -361,6 +361,16 @@ export function EditClassDialog({ classItem, onClose }: ClassesProps) {
     if (!form.name.trim()) e.name = copy.common.classNameError;
     if (!form.subject) e.subject = copy.common.subjectError;
     if (form.feePerSession <= 0) e.feePerSession = copy.common.feeRequiredError;
+    // Lớp ONLINE: link học phải là URL http(s) (BUG-A).
+    if (
+      form.format === "ONLINE" &&
+      form.onlineLocation.trim() &&
+      !/^https?:\/\/\S+$/i.test(form.onlineLocation.trim())
+    )
+      e.onlineLocation = copy.common.onlineLinkError;
+    // Lớp OFFLINE phải có địa chỉ: trước đây để trống vẫn lưu và báo thành công (BUG mới).
+    if (form.format === "OFFLINE" && !form.offlineLocation.trim())
+      e.offlineLocation = copy.common.offlineLocationRequired;
     if (
       form.startDate &&
       form.endDate &&
@@ -546,18 +556,35 @@ export function EditClassDialog({ classItem, onClose }: ClassesProps) {
                     <Input
                       type="text"
                       value={locationValue}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         update(
                           setLocationField as keyof FormState,
                           e.target.value as FormState[keyof FormState],
-                        )
-                      }
+                        );
+                        setErrors((p) => ({
+                          ...p,
+                          [isOnline ? "onlineLocation" : "offlineLocation"]: "",
+                        }));
+                      }}
                       placeholder={
                         isOnline
                           ? copy.common.onlineLocationPlaceholder
                           : copy.common.offlineLocationPlaceholder
                       }
                       className="h-10"
+                      invalid={
+                        isOnline ? !!errors.onlineLocation : !!errors.offlineLocation
+                      }
+                      onBlur={() => {
+                        if (!isOnline && !form.offlineLocation.trim())
+                          setErrors((p) => ({
+                            ...p,
+                            offlineLocation: copy.common.offlineLocationRequired,
+                          }));
+                      }}
+                    />
+                    <FieldError
+                      msg={isOnline ? errors.onlineLocation : errors.offlineLocation}
                     />
                   </div>
                 </div>

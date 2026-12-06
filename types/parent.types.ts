@@ -36,14 +36,20 @@ export type ParentExercisesPayload = {
   };
 };
 
+/** Giới tính phụ huynh (cùng bộ giá trị với học sinh). */
+export type ParentGender = "MALE" | "FEMALE" | "OTHER";
+
 /** Tài khoản phụ huynh do admin quản lý — `GET /admin/parents`. */
 export type ApiParent = {
   id: string;
   email: string | null;
   username: string | null;
+  /** Mã phụ huynh (dùng để đăng nhập) — BE sinh tự động. */
+  userCode?: string | null;
   firstName: string | null;
   lastName: string | null;
   phone: string | null;
+  gender?: ParentGender | null;
   isActive: boolean;
   createdAt?: string;
 };
@@ -65,6 +71,7 @@ export type ParentCreatePayload = {
   /** Email hoặc phone: cần ít nhất một. */
   email?: string;
   phone?: string;
+  gender?: ParentGender;
   password?: string;
 };
 
@@ -74,7 +81,18 @@ export type ParentUpdatePayload = {
   lastName?: string;
   email?: string;
   phone?: string;
+  gender?: ParentGender;
 };
 
 /** PUT /admin/parents/:id/password — id nằm trong URL. */
 export type ParentPasswordPayload = { id: string; password: string };
+
+/**
+ * Gán / bỏ gán học sinh cho phụ huynh từ màn quản lý phụ huynh.
+ * Mỗi học sinh gọi `PUT /admin/students/:id` với `{ parentId }` (null = bỏ liên kết).
+ */
+export type ParentStudentLinksPayload = {
+  parentId: string;
+  linkIds: string[];
+  unlinkIds: string[];
+};

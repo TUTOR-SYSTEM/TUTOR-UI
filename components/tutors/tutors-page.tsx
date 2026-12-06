@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Search,
   ShieldOff,
-  } from "lucide-react";
+} from "lucide-react";
 
 import { getErrorMessage } from "@/lib/axios";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,7 @@ import {
 } from "@/hooks/useAdminUsers.hook";
 import { useLocale } from "@/hooks/useLocale.hook";
 import { useTutorsCopy } from "@/hooks/useTutorsCopy.hook";
+import { useDebounce } from "@/hooks/useDebounce.hook";
 import { formatPersonName } from "@/lib/format/person-name";
 import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
@@ -87,9 +88,20 @@ export function TutorsPage() {
     null,
   );
   const [statusTutor, setStatusTutor] = useState<ApiManagedUser | null>(null);
-  const [passwordTutor, setPasswordTutor] = useState<ApiManagedUser | null>(null);
-  const [search, setSearch] = useState("");
+  const [passwordTutor, setPasswordTutor] = useState<ApiManagedUser | null>(
+    null,
+  );
+  const [searchInput, setSearchInput] = useState("");
+  // 300ms debounce so the list does not refetch on every keystroke.
+  const search = useDebounce(searchInput.trim(), 300);
   const [page, setPage] = useState(1);
+
+  // A new search term starts again from the first page (render-time sync, no effect).
+  const [prevSearch, setPrevSearch] = useState(search);
+  if (search !== prevSearch) {
+    setPrevSearch(search);
+    setPage(1);
+  }
 
   const fullName = (t: ApiManagedUser) =>
     formatPersonName(t.firstName, t.lastName, language) || copy.unnamed;
@@ -136,8 +148,13 @@ export function TutorsPage() {
         invalidate();
         setDeletingTutor(null);
         toast.success(copy.toast.deleted);
+        // Deleting the last row of the last page leaves an empty page.
+        const nextTotal = Math.max(0, (data?.pagination.total ?? 0) - 1);
+        const nextTotalPages = Math.max(1, Math.ceil(nextTotal / PAGE_SIZE));
+        setPage((p) => Math.min(p, nextTotalPages));
       },
-      onError: (err) => toast.error(getErrorMessage(err, copy.toast.deleteFailed)),
+      onError: (err) =>
+        toast.error(getErrorMessage(err, copy.toast.deleteFailed)),
     });
   };
 
@@ -168,8 +185,9 @@ export function TutorsPage() {
     );
   }
 
-  // Chỉ hiển thị bản ghi có role gia sư (TUTOR), loại các role khác nếu BE trả lẫn.
-  const tutors = (data?.tutors ?? []).filter((t) => t.role === "TUTOR");
+  // `/admin/tutors` already returns tutors only — filtering again after pagination would make
+  // `total` and the rows-per-page disagree.
+  const tutors = data?.tutors ?? [];
   const total = data?.pagination.total ?? 0;
   const totalPages = data?.pagination.totalPages ?? 1;
 
@@ -178,7 +196,9 @@ export function TutorsPage() {
       {/* ── Page header ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-[#16302b] dark:text-foreground">{copy.page.title}</h1>
+          <h1 className="text-2xl font-bold text-[#16302b] dark:text-foreground">
+            {copy.page.title}
+          </h1>
           {!isPending && !isError ? (
             <span className="rounded-full bg-[#E4F6EF] dark:bg-primary-light px-3 py-0.5 text-sm font-semibold text-[#0E9F8E] dark:text-[#2DD4BF]">
               {copy.page.countSuffix(total)}
@@ -190,11 +210,8 @@ export function TutorsPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 size-3.5 text-[#9AAEA9] dark:text-muted-foreground" />
             <Input
               type="search"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder={copy.page.searchPlaceholder}
               aria-label={copy.page.searchPlaceholder}
               className="h-10! w-56 pl-9"
@@ -266,10 +283,7 @@ export function TutorsPage() {
           </TableHeader>
           <TableBody>
             {tutors.map((t, i) => (
-              <TableRow
-                key={t.id}
-                className={TABLE_ROW_CLASS}
-              >
+              <TableRow key={t.id} className={TABLE_ROW_CLASS}>
                 <TableCell className="text-center font-medium text-muted-foreground">
                   {String((page - 1) * PAGE_SIZE + i + 1).padStart(2, "0")}
                 </TableCell>
@@ -308,14 +322,16 @@ export function TutorsPage() {
                       when={(t.subjects ?? []).length > VISIBLE_LIMIT}
                       trigger={
                         <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
-                          {(t.subjects ?? []).slice(0, VISIBLE_LIMIT).map((s) => (
-                            <span
-                              key={s}
-                              className="max-w-24 shrink-0 truncate rounded-md bg-[#E4F6EF] dark:bg-primary-light px-2 py-0.5 text-xs font-medium text-[#0B7A6D] dark:text-[#5EEAD4]"
-                            >
-                              {s}
-                            </span>
-                          ))}
+                          {(t.subjects ?? [])
+                            .slice(0, VISIBLE_LIMIT)
+                            .map((s) => (
+                              <span
+                                key={s}
+                                className="max-w-24 shrink-0 truncate rounded-md bg-[#E4F6EF] dark:bg-primary-light px-2 py-0.5 text-xs font-medium text-[#0B7A6D] dark:text-[#5EEAD4]"
+                              >
+                                {s}
+                              </span>
+                            ))}
                         </div>
                       }
                     >
@@ -334,7 +350,9 @@ export function TutorsPage() {
                       </div>
                     </HoverCardIf>
                   ) : (
-                    <span className="text-[#9AAEA9] dark:text-muted-foreground">—</span>
+                    <span className="text-[#9AAEA9] dark:text-muted-foreground">
+                      —
+                    </span>
                   )}
                 </TableCell>
 
@@ -352,14 +370,16 @@ export function TutorsPage() {
                       when={(t.studentCount ?? 0) > VISIBLE_LIMIT}
                       trigger={
                         <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
-                          {(t.students ?? []).slice(0, VISIBLE_LIMIT).map((s) => (
-                            <span
-                              key={s.id}
-                              className="max-w-28 shrink-0 truncate rounded-md bg-[#E4F6EF] dark:bg-primary-light px-2 py-0.5 text-xs font-semibold text-[#0B7A6D] dark:text-[#5EEAD4]"
-                            >
-                              {personName(s)}
-                            </span>
-                          ))}
+                          {(t.students ?? [])
+                            .slice(0, VISIBLE_LIMIT)
+                            .map((s) => (
+                              <span
+                                key={s.id}
+                                className="max-w-28 shrink-0 truncate rounded-md bg-[#E4F6EF] dark:bg-primary-light px-2 py-0.5 text-xs font-semibold text-[#0B7A6D] dark:text-[#5EEAD4]"
+                              >
+                                {personName(s)}
+                              </span>
+                            ))}
                         </div>
                       }
                     >
@@ -368,14 +388,19 @@ export function TutorsPage() {
                       </p>
                       <ul className="flex max-w-xs flex-col gap-1">
                         {(t.students ?? []).map((s) => (
-                          <li key={s.id} className="text-[#16302b] dark:text-foreground">
+                          <li
+                            key={s.id}
+                            className="text-[#16302b] dark:text-foreground"
+                          >
                             {personName(s)}
                           </li>
                         ))}
                       </ul>
                     </HoverCardIf>
                   ) : (
-                    <span className="text-[#9AAEA9] dark:text-muted-foreground">—</span>
+                    <span className="text-[#9AAEA9] dark:text-muted-foreground">
+                      —
+                    </span>
                   )}
                 </TableCell>
 
@@ -446,10 +471,15 @@ export function TutorsPage() {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      title={copy.rowActions.delete}
+                      title={
+                        (t.studentCount ?? 0) > 0
+                          ? copy.rowActions.deleteBlocked
+                          : copy.rowActions.delete
+                      }
                       aria-label={copy.rowActions.delete}
+                      disabled={(t.studentCount ?? 0) > 0}
                       onClick={() => setDeletingTutor(t)}
-                      className="rounded-md text-[#8AA09B] dark:text-muted-foreground hover:bg-red-50 hover:text-red-500"
+                      className="rounded-md"
                     >
                       <DeleteIcon />
                     </Button>
@@ -502,10 +532,7 @@ export function TutorsPage() {
         )}
       </div>
 
-      <UsageGuides
-        title={copy.guide.title}
-        steps={copy.guide.steps}
-      />
+      <UsageGuides title={copy.guide.title} steps={copy.guide.steps} />
     </div>
   );
 }

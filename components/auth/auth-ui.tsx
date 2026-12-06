@@ -13,6 +13,9 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button.ui";
+import { Input } from "@/components/ui/input.ui";
+import { Label } from "@/components/ui/label.ui";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { FacebookBrandIcon, GoogleBrandIcon } from "./oauth-brand-icons";
 import { LanguageToggle } from "./language-toggle";
@@ -272,9 +275,9 @@ export const AuthTextField = forwardRef<HTMLInputElement, AuthTextFieldProps>(
     return (
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <label htmlFor={id} className="text-sm font-semibold text-foreground">
+          <Label htmlFor={id} className="text-sm font-semibold text-foreground">
             {label}
-          </label>
+          </Label>
           {labelEnd}
         </div>
 
@@ -288,14 +291,14 @@ export const AuthTextField = forwardRef<HTMLInputElement, AuthTextFieldProps>(
             </span>
           ) : null}
 
-          <input
+          <Input
             ref={ref}
             id={id}
+            invalid={Boolean(error)}
             className={cn(
-              "h-12 w-full rounded-xl border bg-white px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 dark:bg-card",
+              "h-12! rounded-xl border-input bg-white px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 dark:bg-card",
               icon ? "pl-11" : "",
               endAdornment ? "pr-11" : "",
-              error ? "border-red-400" : "border-input",
               className,
             )}
             {...props}
@@ -308,7 +311,7 @@ export const AuthTextField = forwardRef<HTMLInputElement, AuthTextFieldProps>(
           ) : null}
         </div>
 
-        {error ? <p className="text-xs text-red-500">{error}</p> : null}
+        {error ? <p className="text-xs text-destructive">{error}</p> : null}
       </div>
     );
   },
@@ -334,11 +337,12 @@ export function AuthSubmitButton({
   const { shared } = useAuthCopy();
 
   return (
-    <button
+    <Button
       type="submit"
-      disabled={pending || disabled}
+      loading={pending}
+      disabled={disabled}
       className={cn(
-        "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-md transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-70",
+        "h-12! w-full! rounded-xl text-sm font-bold shadow-md",
         className,
       )}
       {...props}
@@ -351,7 +355,7 @@ export function AuthSubmitButton({
           {withArrow ? <ArrowRight className="size-4" aria-hidden /> : null}
         </>
       )}
-    </button>
+    </Button>
   );
 }
 
@@ -381,25 +385,29 @@ export function AuthDivider({ children }: { children?: ReactNode }) {
 }
 
 export function AuthOAuthRow({ onGoogle, onFacebook }: { onGoogle?: () => void; onFacebook?: () => void }) {
+  const { shared } = useAuthCopy();
+
   return (
     <div className="flex gap-3">
-      <button
+      <Button
         type="button"
+        variant="outline"
         onClick={onGoogle}
-        className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-input bg-white text-sm font-medium text-foreground transition hover:bg-muted dark:bg-card"
+        className="h-12! flex-1 gap-2 rounded-xl border-input bg-white text-sm font-medium text-foreground hover:bg-muted dark:bg-card"
       >
         <GoogleBrandIcon className="size-5" />
-        Google
-      </button>
+        {shared.google}
+      </Button>
 
-      <button
+      <Button
         type="button"
+        variant="outline"
         onClick={onFacebook}
-        className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-input bg-white text-sm font-medium text-foreground transition hover:bg-muted dark:bg-card"
+        className="h-12! flex-1 gap-2 rounded-xl border-input bg-white text-sm font-medium text-foreground hover:bg-muted dark:bg-card"
       >
         <FacebookBrandIcon className="size-5" />
-        Facebook
-      </button>
+        {shared.facebook}
+      </Button>
     </div>
   );
 }

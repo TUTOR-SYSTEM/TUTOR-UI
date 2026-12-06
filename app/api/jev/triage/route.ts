@@ -1,18 +1,12 @@
+import { guardJevRequest } from "@/lib/jev/guard";
 import { triageTask } from "@/lib/jev/triage";
 
 export async function POST(request: Request): Promise<Response> {
-  if (!process.env.TYPESAFE_API_KEY) {
-    return Response.json({ message: "TYPESAFE_API_KEY chưa được cấu hình" }, { status: 500 });
-  }
-  if (!request.headers.get("authorization")?.startsWith("Bearer ")) {
-    return Response.json({ message: "Unauthorized" }, { status: 401 });
-  }
-  const body = (await request.json().catch(() => null)) as { task?: unknown } | null;
-  if (typeof body?.task !== "string" || !body.task.trim()) {
-    return Response.json({ message: "Thiếu `task`" }, { status: 400 });
-  }
+  const guard = await guardJevRequest(request);
+  if (!guard.ok) return guard.response;
+
   try {
-    return Response.json(await triageTask(body.task));
+    return Response.json(await triageTask(guard.task));
   } catch (err) {
     return Response.json(
       { message: err instanceof Error ? err.message : "Jev lỗi" },

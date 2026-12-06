@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock } from "lucide-react";
 
+import { Button } from "@/components/ui/button.ui";
 import { handleFormApiError } from "@/lib/axios/form-error";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { useAuthActions } from "@/lib/services/auth.service";
@@ -119,13 +120,13 @@ export const ResetPass = () => {
             {t.successSubtitle}
           </p>
         </div>
-        <button
+        <Button
           type="button"
           onClick={() => router.push("/login")}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-md transition hover:bg-primary-hover"
+          className="h-12! w-full! rounded-xl text-sm font-bold shadow-md"
         >
           {t.loginNow}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -148,8 +149,10 @@ export const ResetPass = () => {
           icon={<Lock className="size-4" aria-hidden />}
           error={form.formState.errors.password?.message}
           endAdornment={
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={
                 showPassword ? shared.hidePassword : shared.showPassword
@@ -161,7 +164,7 @@ export const ResetPass = () => {
               ) : (
                 <Eye className="size-4" aria-hidden />
               )}
-            </button>
+            </Button>
           }
           {...form.register("password")}
         />
@@ -175,8 +178,10 @@ export const ResetPass = () => {
           icon={<Lock className="size-4" aria-hidden />}
           error={form.formState.errors.confirmPassword?.message}
           endAdornment={
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={() => setShowConfirm((v) => !v)}
               aria-label={
                 showConfirm ? shared.hidePassword : shared.showPassword
@@ -188,7 +193,7 @@ export const ResetPass = () => {
               ) : (
                 <Eye className="size-4" aria-hidden />
               )}
-            </button>
+            </Button>
           }
           {...form.register("confirmPassword")}
         />

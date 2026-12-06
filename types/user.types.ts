@@ -102,12 +102,14 @@ export type CreateManagedUserPayload = {
   role: ManagedUserRole;
   /** Optional: BE generates a random password when omitted. */
   password?: string;
+  gender?: AdminGender;
 };
 
 export type UpdateManagedUserPayload = {
   firstName?: string;
   lastName?: string;
-  phone?: string;
+  /** `null` clears the phone (gateway `updateUserSchema` allows null). */
+  phone?: string | null;
   role?: ManagedUserRole;
 };
 

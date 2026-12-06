@@ -30,6 +30,16 @@ export type DashboardDictionary = {
     overdueNeedsPayment: string;
     overdueNone: string;
     revenueThisMonth: string;
+    totalUsers: string;
+    newUsersThisMonth: string;
+    tutorsCount: string;
+    managedStudents: string;
+    childrenCount: string;
+    classesOfChildren: string;
+    assignmentsPending: string;
+    assignmentsToGrade: string;
+    assignmentsGraded: string;
+    classesAll: string;
   };
   schedule: {
     titleStudent: string;
@@ -149,6 +159,16 @@ const vi: DashboardDictionary = {
     overdueNeedsPayment: "cần thanh toán",
     overdueNone: "không có",
     revenueThisMonth: "Doanh thu tháng này",
+    totalUsers: "Tổng người dùng",
+    newUsersThisMonth: "mới trong tháng này",
+    tutorsCount: "Gia sư",
+    managedStudents: "Học sinh quản lý",
+    childrenCount: "Số con",
+    classesOfChildren: "Lớp của các con",
+    assignmentsPending: "Bài tập chờ nộp",
+    assignmentsToGrade: "Bài chờ chấm",
+    assignmentsGraded: "Bài đã chấm",
+    classesAll: "Tổng lớp học",
   },
   schedule: {
     titleStudent: "Lịch học hôm nay",
@@ -281,6 +301,16 @@ const en: DashboardDictionary = {
     overdueNeedsPayment: "payment needed",
     overdueNone: "none",
     revenueThisMonth: "Revenue this month",
+    totalUsers: "Total users",
+    newUsersThisMonth: "new this month",
+    tutorsCount: "Tutors",
+    managedStudents: "Students managed",
+    childrenCount: "Children",
+    classesOfChildren: "Children's classes",
+    assignmentsPending: "Assignments to submit",
+    assignmentsToGrade: "Submissions to grade",
+    assignmentsGraded: "Graded assignments",
+    classesAll: "Total classes",
   },
   schedule: {
     titleStudent: "Today's classes",

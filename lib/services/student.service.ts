@@ -1,9 +1,10 @@
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
-import { useGet, usePost, usePut, useDelete } from "@/lib/axios/query";
+import { useGet, useGetAll, usePost, usePut, useDelete } from "@/lib/axios/query";
 import type { UseQueryOptions } from "@tanstack/react-query";
 import type {
   ApiResponse,
   DeleteResult,
+  ApiManagedUser,
   ApiStudent,
   StudentsApiPayload,
   ParentsApiPayload,
@@ -17,6 +18,30 @@ import { axiosInstance } from "@/lib/axios";
 // ─── Query keys ──────────────────────────────────────────────────────────────
 
 export const STUDENTS_QUERY_KEY = ["students"] as const;
+
+/**
+ * Toàn bộ phụ huynh có thể gắn vào học sinh (dropdown "Phụ huynh có sẵn").
+ * `/students/parents` giới hạn `limit` ≤ 50 nên phải lặp trang thay vì lấy 50 bản ghi đầu.
+ */
+export function useAllStudentParents(enabled = true) {
+  return useGetAll<ApiManagedUser, ParentsApiPayload>(
+    [...STUDENTS_QUERY_KEY, "parents", "all"],
+    "/students/parents",
+    { pick: (p) => p.parents ?? [], enabled, limit: 50 },
+  );
+}
+
+/**
+ * Toàn bộ học sinh (mọi trang) — dùng để gom theo `parentId` ở màn quản lý phụ huynh
+ * (BE chưa trả danh sách con trong `GET /admin/parents`).
+ */
+export function useAllStudents(enabled = true) {
+  return useGetAll<ApiStudent, StudentsApiPayload>(
+    [...STUDENTS_QUERY_KEY, "all"],
+    "/students",
+    { pick: (p) => p.students ?? [], enabled },
+  );
+}
 
 // ─── Plain functions ─────────────────────────────────────────────────────────
 

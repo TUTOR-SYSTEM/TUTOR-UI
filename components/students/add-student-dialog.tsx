@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, UserPlus } from "lucide-react";
@@ -11,18 +11,21 @@ import { Dialog } from "@/components/ui/dialog-form.ui";
 import { FormField } from "@/components/ui/form-field.ui";
 import { Input } from "@/components/ui/input.ui";
 import { Select } from "@/components/ui/select.ui";
-import { useGet, usePost } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { showFormApiError } from "@/lib/axios/form-error";
 import { useQueryClient } from "@tanstack/react-query";
 import { getErrorMessage } from "@/lib/axios/api-error";
-import { CLASSES_QUERY_KEY, useClassActions } from "@/lib/services/class.service";
+import { CLASSES_QUERY_KEY, useAllClasses, useClassActions } from "@/lib/services/class.service";
 import { useStudentsCopy } from "@/hooks/useStudentsCopy.hook";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
-import { useAdminTutors } from "@/hooks/useAdminUsers.hook";
+import { useAllAdminTutors } from "@/hooks/useAdminUsers.hook";
 import { currentPersonName } from "@/lib/format/person-name";
 import { ParentPicker, toParentOption } from "@/components/students/parent-picker";
-import { useStudentActions } from "@/lib/services/student.service";
+import {
+  STUDENTS_QUERY_KEY,
+  useAllStudentParents,
+  useStudentActions,
+} from "@/lib/services/student.service";
 import { useLocale } from "@/hooks/useLocale.hook";
 import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
 import { buildStudentCreateSchema } from "@/lib/validation/student-form.schema";
@@ -30,6 +33,7 @@ import {
   CreateStudentPayload,
   FormValuesStudent,
   GENDER_ENUM,
+  NewStudent,
   ParentOption,
   StudentProps,
 } from "@/types";
@@ -78,7 +82,15 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 }
 
 /* ─── component ─── */
-export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
+export function AddStudentDialog({
+  open,
+  onClose,
+  onAdd,
+  defaultClassId,
+}: StudentProps & {
+  /** Lớp đang mở (trang chi tiết lớp): chọn sẵn lớp này trong form (BUG-F). */
+  defaultClassId?: string;
+}) {
   const copy = useStudentsCopy();
   const common = useCommonCopy();
   const isAdmin = useCurrentUserRole() === "ADMIN";
@@ -87,7 +99,7 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
     [copy.validation, isAdmin],
   );
   /* admin picks which tutor manages the new student */
-  const { data: tutorsRaw } = useAdminTutors({ page: 1, limit: 100 }, open && isAdmin);
+  const { data: tutorsRaw } = useAllAdminTutors(open && isAdmin);
   const tutorOptions = useMemo(
     () =>
       (tutorsRaw?.tutors ?? []).map((t) => ({
@@ -107,9 +119,19 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
   } = useForm<FormValuesStudent>({
     resolver: zodResolver(schema),
     defaultValues: DEFAULT_VALUES,
+    // Báo lỗi khi rời ô (sau lần chạm đầu) giống form Sửa học sinh (BUG-D/H3/H4).
+    mode: "onTouched",
   });
   /* existing parent picked from search; null = create a new parent from the fields below */
   const [linkedParent, setLinkedParent] = useState<ParentOption | null>(null);
+  /**
+   * Học sinh đã tạo thành công nhưng ghi danh lớp lỗi: lần submit tiếp theo chỉ thử lại
+   * bước ghi danh, không gọi tạo học sinh lần nữa (tránh tạo trùng).
+   */
+  const [pendingEnroll, setPendingEnroll] = useState<{
+    studentId: string;
+    added: NewStudent;
+  } | null>(null);
 
   /* picked an existing parent: show their data in the parent fields, locked (sent as parentId only) */
   const linkParent = (parent: ParentOption) => {
@@ -124,14 +146,14 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
   /* parent chosen from the dropdown (vs. typed + suggested): hides the parent fields below */
   const [existingParentId, setExistingParentId] = useState("");
   const { language } = useLocale();
-  const parentsQuery = useStudentActions({
-    parents: { page: 1, limit: 50 },
-    parentsOptions: { enabled: open },
-    generateCodeOptions: { enabled: false },
-  }).parents;
+  const studentActions = useStudentActions({
+    // A fresh student code each time the dialog opens.
+    generateCodeOptions: { enabled: open, staleTime: 0 },
+  });
+  const { data: allParents } = useAllStudentParents(open);
   const parentOptions = useMemo(
-    () => (parentsQuery.data?.parents ?? []).map((u) => toParentOption(u, language)),
-    [parentsQuery.data, language],
+    () => (allParents ?? []).map((u) => toParentOption(u, language)),
+    [allParents, language],
   );
   const selectParentOptions = useMemo(
     () => [
@@ -167,32 +189,33 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
     if (!open) reset(DEFAULT_VALUES);
   }, [open, reset]);
 
-  const handleClose = () => {
+  /* opened from a class page: preselect that class */
+  useEffect(() => {
+    if (open && defaultClassId) setValue("classCode", defaultClassId);
+  }, [open, defaultClassId, setValue]);
+
+  const handleClose = useCallback(() => {
     setLinkedParent(null);
     setExistingParentId("");
+    setPendingEnroll(null);
     onClose();
-  };
+  }, [onClose]);
 
   /* generate a fresh student code every time the dialog opens */
-  const { data: studentCodeRaw, isFetching: isGeneratingCode } = useGet(
-    ["student-code"],
-    "/students/get-student-code",
-    { enabled: open, staleTime: 0 },
-  );
+  const { data: studentCode, isFetching: isGeneratingCode } =
+    studentActions.generateCode;
 
   useEffect(() => {
-    if (!open || studentCodeRaw === undefined) return;
-    const code = unwrapApiData<string>(studentCodeRaw);
-    if (code) setValue("userCode", code);
-  }, [open, studentCodeRaw, setValue]);
+    if (!open || !studentCode) return;
+    setValue("userCode", studentCode);
+  }, [open, studentCode, setValue]);
 
   /* classes for the class picker; `enrollStudents` puts the new student into the picked class */
   const queryClient = useQueryClient();
   const classActions = useClassActions({
-    list: { limit: 100 },
-    listOptions: { enabled: open },
+    listOptions: { enabled: false },
   });
-  const { data: classesRaw } = classActions.list;
+  const { data: classesRaw } = useAllClasses(open);
   const enrollStudents = classActions.enrollStudents;
 
   const classOptions = useMemo(() => {
@@ -206,9 +229,9 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
     ];
   }, [classesRaw, copy]);
 
-  const createStudent = usePost<unknown, CreateStudentPayload>("/students");
+  const createStudent = studentActions.create;
 
-  const onSubmit = (values: FormValuesStudent) => {
+  const onSubmit = useCallback((values: FormValuesStudent) => {
     /* BE create nhận một `parentName` duy nhất theo thứ tự "Họ Tên" (tách bằng khoảng trắng đầu tiên). */
     const parentFullName = [values.parentLastName, values.parentFirstName]
       .map((part) => part.trim())
@@ -242,39 +265,84 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
       ...parentPayload,
     };
 
+    const addedStudent = {
+      name: values.studentName.trim(),
+      userCode: values.userCode?.trim() ?? "",
+      classCode: values.classCode?.trim() ?? "",
+      studentPhone: values.studentPhone?.trim() ?? "",
+      school: values.school?.trim() ?? "",
+      parentName: linkedParent ? linkedParent.name : parentFullName,
+      parentEmail: linkedParent ? (linkedParent.email ?? "") : parentEmail,
+      parentRelationship: "",
+      parentPhone: linkedParent ? (linkedParent.phone ?? "") : parentPhone,
+    };
+
+    const classId = values.classCode?.trim();
+
+    /* Lần trước học sinh đã được tạo nhưng ghi danh lỗi: chỉ thử lại bước ghi danh. */
+    const pending = pendingEnroll;
+    if (pending) {
+      void (async () => {
+        try {
+          if (classId) {
+            await enrollStudents.mutateAsync({
+              classId,
+              studentIds: [pending.studentId],
+            });
+            void queryClient.invalidateQueries({ queryKey: CLASSES_QUERY_KEY });
+          }
+          setPendingEnroll(null);
+          onAdd(pending.added);
+          toast.success(copy.addDialog.toastSuccess);
+          handleClose();
+        } catch (error) {
+          toast.error(getErrorMessage(error, copy.addDialog.toastEnrollError));
+        }
+      })();
+      return;
+    }
+
     createStudent.mutate(payload, {
       onSuccess: async (raw) => {
         const created = unwrapApiData<{ id?: string } | null>(raw);
         // `POST /students` does not enrol into a class (that lives in tutor-service), so put the
         // new student into the picked class with a second call.
-        const classId = values.classCode?.trim();
         if (classId && created?.id) {
           try {
             await enrollStudents.mutateAsync({ classId, studentIds: [created.id] });
             void queryClient.invalidateQueries({ queryKey: CLASSES_QUERY_KEY });
           } catch (error) {
-            toast.error(getErrorMessage(error, copy.addDialog.toastError));
+            // Học sinh đã được tạo nhưng ghi danh lỗi: giữ dialog mở và nhớ id để lần submit
+            // sau chỉ ghi danh lại (không tạo trùng). Danh sách học sinh refetch để thấy bản ghi mới.
+            setPendingEnroll({ studentId: created.id, added: addedStudent });
+            void queryClient.invalidateQueries({ queryKey: STUDENTS_QUERY_KEY });
+            toast.error(getErrorMessage(error, copy.addDialog.toastEnrollError));
+            return;
           }
         }
         toast.success(copy.addDialog.toastSuccess);
-        onAdd({
-          name: values.studentName.trim(),
-          userCode: values.userCode?.trim() ?? "",
-          classCode: values.classCode?.trim() ?? "",
-          studentPhone: values.studentPhone?.trim() ?? "",
-          school: values.school?.trim() ?? "",
-          parentName: linkedParent ? linkedParent.name : parentFullName,
-          parentEmail: linkedParent ? (linkedParent.email ?? "") : parentEmail,
-          parentRelationship: "",
-          parentPhone: linkedParent ? (linkedParent.phone ?? "") : parentPhone,
-        });
+        onAdd(addedStudent);
         handleClose();
       },
       // 422 → underline đúng ô; còn lại (trùng mã HS, lỗi server...) → toast với nội dung BE.
       onError: (error) =>
         showFormApiError(error, setError, FORM_FIELDS, copy.addDialog.toastError),
     });
-  };
+  }, [
+    copy.addDialog.toastEnrollError,
+    copy.addDialog.toastError,
+    copy.addDialog.toastSuccess,
+    copy.validation.parentContactRequired,
+    createStudent,
+    enrollStudents,
+    handleClose,
+    isAdmin,
+    linkedParent,
+    onAdd,
+    pendingEnroll,
+    queryClient,
+    setError,
+  ]);
 
   const a = copy.addDialog;
 
@@ -290,7 +358,7 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
       submitText={a.submitText}
       submitIcon={Check}
       onSubmit={handleSubmit(onSubmit)}
-      loading={createStudent.isPending}
+      loading={createStudent.isPending || enrollStudents.isPending}
     >
       <form
         onSubmit={handleSubmit(onSubmit)}
@@ -303,7 +371,7 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {isAdmin && (
-              <FormField label="Gia sư quản lý" required error={errors.tutorId?.message}>
+              <FormField label={copy.editDialog.tutorLabel} required error={errors.tutorId?.message}>
                 <Controller
                   name="tutorId"
                   control={control}
@@ -312,7 +380,7 @@ export function AddStudentDialog({ open, onClose, onAdd }: StudentProps) {
                       options={tutorOptions}
                       value={field.value ?? ""}
                       onValueChange={field.onChange}
-                      placeholder="Chọn gia sư..."
+                      placeholder={copy.editDialog.tutorPlaceholder}
                       invalid={!!errors.tutorId}
                     />
                   )}

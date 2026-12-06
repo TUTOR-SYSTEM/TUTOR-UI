@@ -13,6 +13,28 @@ import { useLocaleStore } from "@/zustand/locale.store";
 import { useHasHydrated, useHydrateOnMount } from "@/zustand/hydrate";
 
 /**
+ * BE báo "phải đổi mật khẩu" theo nhiều kiểu (message, mảng message, hoặc `code` trong body)
+ * — nhận diện tập trung thay vì so `err.message` trực tiếp. Chỉ áp dụng cho 403.
+ */
+function isMustChangePasswordError(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.statusCode !== 403) return false;
+  const data = error.data;
+  if (data) {
+    if (typeof data.code === "string" && data.code === "MUST_CHANGE_PASSWORD") {
+      return true;
+    }
+    const raw = data.message;
+    const messages = Array.isArray(raw)
+      ? raw
+      : typeof raw === "string"
+        ? [raw]
+        : [];
+    if (messages.includes("MUST_CHANGE_PASSWORD")) return true;
+  }
+  return error.message === "MUST_CHANGE_PASSWORD"; // fallback khi BE chỉ trả message
+}
+
+/**
  * `accessToken`/`user` sống trong `useAuthStore` (zustand, xem `zustand/auth.store.ts`); refresh
  * token là cookie httpOnly. Hook này chỉ đọc/ghi, không tự chạy kiểm tra session (việc đó do
  * `AuthProvider` đảm nhiệm, mount một lần ở root layout).
@@ -92,7 +114,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
         // Phiên hợp lệ nhưng phải đổi mật khẩu trước: profile bị chặn, nên báo guard qua cờ riêng.
-        if (err instanceof ApiError && err.statusCode === 403 && err.message === "MUST_CHANGE_PASSWORD") {
+        if (isMustChangePasswordError(err)) {
           setMustChangePasswordRequired(true);
         }
         setSessionChecked(true);

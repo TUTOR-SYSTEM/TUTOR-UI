@@ -21,6 +21,12 @@ vi.mock("next/image", () => ({
   ),
 }));
 
+// The sidebar reads the unread badge from a TanStack query; stub it so no QueryClient is needed.
+const notifications = vi.hoisted(() => ({ unreadCount: { data: 5 } }));
+vi.mock("@/lib/services/notification.service", () => ({
+  useNotificationActions: () => notifications,
+}));
+
 import AppSidebar from "@/components/layout/app-sidebar";
 
 // Sign-out goes through a TanStack mutation; stub it so the sidebar renders without a QueryClient.
@@ -105,7 +111,6 @@ describe("AppSidebar", () => {
           copy.nav.curriculum,
           copy.nav.grades,
           copy.nav.fees,
-          copy.nav.discussions,
           copy.nav.aiChat,
         ]),
       );
@@ -118,8 +123,10 @@ describe("AppSidebar", () => {
       expect(navLabels()).toEqual([
         copy.nav.overview,
         copy.nav.tutors,
+        copy.nav.parents,
         copy.nav.students,
         copy.nav.allClasses,
+        copy.nav.reports,
         copy.nav.notifications,
         copy.nav.settings,
       ]);
@@ -141,7 +148,6 @@ describe("AppSidebar", () => {
       const labels = navLabels();
       expect(labels).toContain(copy.nav.fees);
       expect(labels).not.toContain(copy.nav.students);
-      expect(labels).not.toContain(copy.nav.users);
     });
 
     it("always appends the settings link for every role", () => {
@@ -160,7 +166,7 @@ describe("AppSidebar", () => {
       render(<AppSidebar />);
       const hrefs = navLinks().map((l) => l.getAttribute("href"));
       expect(hrefs).toEqual(
-        expect.arrayContaining(["/", "/schedule", "/notifications", "/classes", "/grades", "/discussions", "/ai-chat"]),
+        expect.arrayContaining(["/", "/schedule", "/notifications", "/classes", "/grades", "/ai-chat"]),
       );
     });
 

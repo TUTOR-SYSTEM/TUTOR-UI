@@ -54,12 +54,17 @@ function buildSchema(t: CurriculumDictionary["formDialog"]) {
 
 type FormValues = z.infer<ReturnType<typeof buildSchema>>;
 
+/**
+ * Năm học: 3 mốc quanh năm học hiện hành (`[trước, hiện hành, sau]`). Năm học bắt đầu tháng 8
+ * (CT-2: mặc định phải là năm học hiện tại, không phải năm trước).
+ */
 function buildYearOptions() {
-  const currentYear = new Date().getFullYear();
+  const now = new Date();
+  const startYear = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
   return [
-    `${currentYear - 2}-${currentYear - 1}`,
-    `${currentYear - 1}-${currentYear}`,
-    `${currentYear}-${currentYear + 1}`,
+    `${startYear - 1}-${startYear}`,
+    `${startYear}-${startYear + 1}`,
+    `${startYear + 1}-${startYear + 2}`,
   ];
 }
 
@@ -73,13 +78,12 @@ const GRADE_CHOICES = Array.from({ length: 12 }, (_, i) => {
 
 function getDefaultValues(
   initial: CurriculumFramework | null | undefined,
-  yearOptions: string[],
 ): FormValues {
   return {
     subject: initial?.subject ?? "",
     code: initial?.code ?? "",
     grade: initial?.grade ?? "",
-    courseTime: initial?.courseTime ?? yearOptions[1],
+    courseTime: initial?.courseTime ?? buildYearOptions()[1],
     description: initial?.description ?? "",
   };
 }
@@ -137,7 +141,12 @@ export function CurriculumFormDialog({ open, initial, onClose }: Props) {
   const copy = useCurriculumCopy();
   const t = copy.formDialog;
   const isEdit = !!initial;
-  const yearOptions = buildYearOptions();
+  // Giữ năm học đã lưu trong danh sách, kể cả khi nằm ngoài 3 mốc (CT-1: form Sửa không chọn sẵn).
+  const yearOptions = useMemo(() => {
+    const base = buildYearOptions();
+    const saved = initial?.courseTime;
+    return saved && !base.includes(saved) ? [saved, ...base] : base;
+  }, [initial?.courseTime]);
   const queryClient = useQueryClient();
   const schema = useMemo(() => buildSchema(t), [t]);
 
@@ -152,11 +161,11 @@ export function CurriculumFormDialog({ open, initial, onClose }: Props) {
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: getDefaultValues(initial, yearOptions),
+    defaultValues: getDefaultValues(initial),
   });
 
   useEffect(() => {
-    if (open) reset(getDefaultValues(initial, yearOptions));
+    if (open) reset(getDefaultValues(initial));
     // yearOptions is stable per render-day; only re-run when the dialog opens
     // or the record being edited changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -258,7 +267,7 @@ export function CurriculumFormDialog({ open, initial, onClose }: Props) {
             </p>
             <p className="text-xs text-muted-foreground">
               {t.previewYearPrefix}
-              {formatYear(courseTimeVal || yearOptions[1])}
+              {formatYear(courseTimeVal || buildYearOptions()[1])}
             </p>
           </div>
         </div>
@@ -315,11 +324,12 @@ export function CurriculumFormDialog({ open, initial, onClose }: Props) {
         <div className="space-y-3">
           <SectionLabel>{t.sectionIdentityYear}</SectionLabel>
 
+          {/* CT-3: ô mã tự sinh không nhập được, nên chỉ báo lỗi khi đã chọn môn. */}
           <FormField
             label={t.codeLabel}
             hint={t.codeHint}
             required
-            error={errors.code?.message}
+            error={subjectVal ? errors.code?.message : undefined}
           >
             <Input
               {...register("code")}
@@ -329,7 +339,7 @@ export function CurriculumFormDialog({ open, initial, onClose }: Props) {
                   ? t.codeGeneratingPlaceholder
                   : t.codePlaceholder
               }
-              invalid={!!errors.code}
+              invalid={!!subjectVal && !!errors.code}
             />
           </FormField>
 

@@ -6,6 +6,7 @@ export type StudentValidationMessages = {
   nameMax: string;
   emailInvalid: string;
   phoneMax: string;
+  phoneInvalid: string;
   schoolMax: string;
   codeMax: string;
   tutorRequired: string;
@@ -92,6 +93,11 @@ export type StudentsDictionary = {
       male: string;
       female: string;
       other: string;
+    };
+    relationshipLabels: {
+      FATHER: string;
+      MOTHER: string;
+      GUARDIAN: string;
     };
     studentInfoTitle: string;
     parentInfoTitle: string;
@@ -183,6 +189,8 @@ export type StudentsDictionary = {
     parentEmailPlaceholder: string;
     toastSuccess: string;
     toastError: string;
+    /** Student created but class enrolment failed (dialog stays open). */
+    toastEnrollError: string;
   };
   editDialog: {
     title: string;
@@ -355,6 +363,11 @@ const vi: StudentsDictionary = {
       female: "Nữ",
       other: "Khác",
     },
+    relationshipLabels: {
+      FATHER: "Bố",
+      MOTHER: "Mẹ",
+      GUARDIAN: "Người giám hộ",
+    },
     studentInfoTitle: "Thông tin học sinh",
     parentInfoTitle: "Phụ huynh",
     infoLabels: {
@@ -411,6 +424,7 @@ const vi: StudentsDictionary = {
     nameMax: "Tối đa 255 ký tự",
     emailInvalid: "Email không hợp lệ",
     phoneMax: "SĐT tối đa 20 ký tự",
+    phoneInvalid: "Số điện thoại không hợp lệ (VD: 0901234567 hoặc +84901234567)",
     schoolMax: "Trường tối đa 255 ký tự",
     codeMax: "Mã học sinh tối đa 50 ký tự",
     tutorRequired: "Vui lòng chọn gia sư quản lý",
@@ -459,6 +473,8 @@ const vi: StudentsDictionary = {
     passwordPlaceholder: "Nhập mật khẩu",
     toastSuccess: "Thêm học sinh thành công!",
     toastError: "Thêm học sinh thất bại",
+    toastEnrollError:
+      "Học sinh đã được tạo nhưng ghi danh vào lớp thất bại. Vui lòng thêm học sinh vào lớp ở trang lớp học.",
   },
   editDialog: {
     title: "Chỉnh sửa học sinh",
@@ -636,6 +652,11 @@ const en: StudentsDictionary = {
       female: "Female",
       other: "Other",
     },
+    relationshipLabels: {
+      FATHER: "Father",
+      MOTHER: "Mother",
+      GUARDIAN: "Guardian",
+    },
     studentInfoTitle: "Student information",
     parentInfoTitle: "Parent",
     infoLabels: {
@@ -692,6 +713,7 @@ const en: StudentsDictionary = {
     nameMax: "At most 255 characters",
     emailInvalid: "Invalid email address",
     phoneMax: "Phone must be at most 20 characters",
+    phoneInvalid: "Invalid phone number (e.g. 0901234567 or +84901234567)",
     schoolMax: "School must be at most 255 characters",
     codeMax: "Student code must be at most 50 characters",
     tutorRequired: "Please select a managing tutor",
@@ -740,6 +762,8 @@ const en: StudentsDictionary = {
     passwordPlaceholder: "Enter password",
     toastSuccess: "Student added successfully!",
     toastError: "Failed to add student",
+    toastEnrollError:
+      "The student was created but class enrolment failed. Please add the student to a class from the classes page.",
   },
   editDialog: {
     title: "Edit student",

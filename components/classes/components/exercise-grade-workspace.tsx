@@ -40,6 +40,7 @@ import {
   type MarkerType,
 } from "./exercise-annotation-marker";
 import { pickUploadFiles } from "@/lib/upload-policy";
+import { useGradeWorkspaceCopy } from "@/hooks/useGradeWorkspaceCopy.hook";
 
 /* ─── Types ─── */
 
@@ -54,13 +55,6 @@ type ClassStudentDto = {
 /* ─── Constants ─── */
 
 const QUICK_SCORES = ["6.5", "7.5", "8.0", "9.0", "10"];
-const CANNED_FEEDBACK = [
-  "Trình bày tốt",
-  "Chú ý dấu",
-  "Xem lại câu 3",
-  "Cần nắn chữ",
-];
-
 const AVATAR_COLORS = [
   "bg-emerald-100 text-emerald-700",
   "bg-blue-100 text-blue-700",
@@ -73,27 +67,23 @@ const AVATAR_COLORS = [
 /** Compact dot-badge for the submission status, styled to match the grading mock. */
 const GRADE_BADGE: Record<
   ExerciseStatus,
-  { label: string; dot: string; className: string }
+  { dot: string; className: string }
 > = {
   ASSIGNED: {
-    label: "Chưa nộp",
     dot: "bg-slate-400",
     className: "bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-muted-foreground border-slate-200 dark:border-border",
   },
   SUBMITTED: {
-    label: "Chờ chấm",
     dot: "bg-amber-500",
     className:
       "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400",
   },
   GRADED: {
-    label: "Đã chấm",
     dot: "bg-blue-500",
     className:
       "bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400",
   },
   RESUBMIT: {
-    label: "Cần nộp lại",
     dot: "bg-rose-500",
     className:
       "bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400",
@@ -140,6 +130,7 @@ export const GradeWorkspace = ({
   nextUngraded: ExerciseDetail | null;
   goTo: (id: string) => void;
 }) => {
+  const copy = useGradeWorkspaceCopy();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -167,7 +158,7 @@ export const GradeWorkspace = ({
   const answerKeyInputRef = useRef<HTMLInputElement>(null);
 
   const studentName = currentPersonName(student.firstName, student.lastName).trim();
-  const gradeBadge = GRADE_BADGE[exercise.status];
+  const gradeBadge = { ...GRADE_BADGE[exercise.status], label: copy.gradeStatus[exercise.status] };
   const currentPageAnnotations = annotationsByPage[activePage] ?? [];
   const currentFile = exercise.exerciseUrls[activePage] ?? null;
 
@@ -234,7 +225,7 @@ export const GradeWorkspace = ({
       setAnswerKeyFiles([...answerKeyFiles, ...uploaded]);
       setAnswerKeySizes((prev) => ({ ...prev, ...sizes }));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Tải lời giải thất bại"));
+      toast.error(getErrorMessage(err, copy.solutionLoadFailed));
     } finally {
       setUploadingAnswerKey(false);
       if (answerKeyInputRef.current) answerKeyInputRef.current.value = "";
@@ -253,26 +244,30 @@ export const GradeWorkspace = ({
         comment: resubmitNote.trim() || null,
       });
     } catch (err) {
-      toast.error(getErrorMessage(err, "Yêu cầu nộp lại thất bại"));
+      toast.error(getErrorMessage(err, copy.resubmitFailed));
       return;
     }
-    toast.success("Đã gửi yêu cầu nộp lại cho học sinh");
+    toast.success(copy.resubmitSent);
     setResubmitOpen(false);
     setResubmitNote("");
     queryClient.invalidateQueries({ queryKey: exercisesKey });
   };
 
+  // Điểm phải nằm trong 0–10 (BT-1): hiện lỗi ngay dưới ô, không chờ tới khi bấm Lưu.
+  const scoreNum = Number(score);
+  const scoreInvalid =
+    score.trim() === "" ||
+    Number.isNaN(scoreNum) ||
+    scoreNum < 0 ||
+    scoreNum > 10;
+  const scoreError = score.trim() !== "" && scoreInvalid ? copy.scoreRange : null;
+
   const doSave = async (after: "list" | "next") => {
-    const parsed = Number(score);
-    if (
-      score.trim() === "" ||
-      Number.isNaN(parsed) ||
-      parsed < 0 ||
-      parsed > 10
-    ) {
-      toast.error("Điểm phải là số từ 0 đến 10");
+    if (scoreInvalid) {
+      toast.error(copy.scoreRange);
       return;
     }
+    const parsed = scoreNum;
     try {
       await gradeMutation.mutateAsync({
         id: exercise.id,
@@ -282,17 +277,17 @@ export const GradeWorkspace = ({
         answerKeyUrls: answerKeyFiles.map(({ name, url, key }) => ({ name, url, key })),
       });
     } catch (err) {
-      // Lỗi đã được báo tại đây; không hiện "Đã lưu điểm" và dừng luồng chuyển bài.
-      toast.error(getErrorMessage(err, "Chấm điểm thất bại"));
+      // Lỗi đã được báo tại đây; không hiện copy.scoreSaved và dừng luồng chuyển bài.
+      toast.error(getErrorMessage(err, copy.gradeFailed));
       return;
     }
-    toast.success("Đã lưu điểm");
+    toast.success(copy.scoreSaved);
     queryClient.invalidateQueries({ queryKey: exercisesKey });
     if (after === "next") {
       if (nextUngraded) {
         goTo(nextUngraded.id);
       } else {
-        toast.info("Đã chấm hết bài trong buổi học này");
+        toast.info(copy.allGraded);
         router.push(backHref);
       }
     } else {
@@ -327,8 +322,8 @@ export const GradeWorkspace = ({
             <div>
               <p className="font-semibold">{studentName}</p>
               <p className="text-xs text-muted-foreground">
-                Nộp {fmtDateTime(exercise.updatedAt)} ·{" "}
-                {exercise.exerciseUrls.length} tệp bài làm
+                {copy.submittedOn} {fmtDateTime(exercise.updatedAt)} ·{" "}
+                {copy.filesCount(exercise.exerciseUrls.length)}
               </p>
             </div>
           </div>
@@ -345,7 +340,7 @@ export const GradeWorkspace = ({
 
         {exercise.exerciseUrls.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            Học sinh chưa nộp tệp nào.
+            {copy.noFiles}
           </p>
         ) : (
           <>
@@ -369,7 +364,7 @@ export const GradeWorkspace = ({
                     ) : (
                       <FileText className="size-3.5" />
                     )}
-                    Trang {i + 1}
+                    {copy.pageNo} {i + 1}
                   </button>
                 ))}
               </div>
@@ -381,7 +376,7 @@ export const GradeWorkspace = ({
                     downloadFile(currentFile.key, currentFile.name)
                   }
                 >
-                  <Download className="size-3.5" /> Tải bài làm
+                  <Download className="size-3.5" /> {copy.downloadSubmission}
                 </Button>
               )}
             </div>
@@ -391,7 +386,7 @@ export const GradeWorkspace = ({
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-muted-foreground">
-                    Chú thích:
+                    {copy.annotation}
                   </span>
                   <button
                     type="button"
@@ -404,7 +399,7 @@ export const GradeWorkspace = ({
                     )}
                   >
                     <PenLine className="size-3.5" />
-                    {annotationMode ? "Đang bật" : "Đang tắt"}
+                    {annotationMode ? copy.annotationOn : copy.annotationOff}
                   </button>
                   <button
                     type="button"
@@ -430,12 +425,12 @@ export const GradeWorkspace = ({
                     )}
                   >
                     <span className="size-1.5 shrink-0 rounded-full bg-white/90" />
-                    Đúng
+                    {copy.correct}
                   </button>
                 </div>
                 {annotationMode && (
                   <span className="text-muted-foreground">
-                    Bấm lên bài để thêm ghi chú
+                    {copy.annotationHint}
                   </span>
                 )}
               </div>
@@ -483,7 +478,7 @@ export const GradeWorkspace = ({
                     downloadFile(currentFile.key, currentFile.name)
                   }
                 >
-                  <Download className="size-3.5" /> Tải xuống
+                  <Download className="size-3.5" /> {copy.download}
                 </Button>
               </div>
             ) : null}
@@ -496,7 +491,7 @@ export const GradeWorkspace = ({
         <div className="space-y-5 rounded-2xl border border-border/60 bg-card p-5 shadow-sm">
           <div>
             <p className="mb-2 text-sm font-semibold">
-              Điểm số{" "}
+              {copy.scoreLabel}{" "}
               <span className="font-normal text-muted-foreground">
                 (thang 10)
               </span>
@@ -510,10 +505,16 @@ export const GradeWorkspace = ({
                 value={score}
                 onChange={(e) => setScore(e.target.value)}
                 placeholder="0.0"
+                aria-invalid={!!scoreError}
                 className="w-20 border-0 bg-transparent text-3xl font-bold outline-none"
               />
               <span className="text-sm text-muted-foreground">/ 10</span>
             </div>
+            {scoreError && (
+              <p role="alert" className="mt-1.5 text-xs text-destructive">
+                {scoreError}
+              </p>
+            )}
             <div className="mt-2 grid grid-cols-5 gap-1.5">
               {QUICK_SCORES.map((v) => (
                 <button
@@ -534,16 +535,16 @@ export const GradeWorkspace = ({
           </div>
 
           <div>
-            <p className="mb-1.5 text-sm font-semibold">Nhận xét</p>
+            <p className="mb-1.5 text-sm font-semibold">{copy.commentLabel}</p>
             <textarea
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               rows={4}
-              placeholder="Nhận xét cho học sinh..."
+              placeholder={copy.commentPlaceholder}
               className="w-full resize-none rounded-md border border-input bg-surface-container-lowest px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary dark:bg-input/30"
             />
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {CANNED_FEEDBACK.map((text) => (
+              {copy.cannedFeedback.map((text) => (
                 <button
                   key={text}
                   type="button"
@@ -559,7 +560,7 @@ export const GradeWorkspace = ({
           </div>
 
           <div>
-            <p className="mb-1.5 text-sm font-semibold">Lời giải / đáp án</p>
+            <p className="mb-1.5 text-sm font-semibold">{copy.solutionLabel}</p>
             <label
               className={cn(
                 "flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-border/70 bg-muted/20 px-3 py-6 text-center transition-colors hover:border-primary/50",
@@ -583,10 +584,10 @@ export const GradeWorkspace = ({
                 </div>
               )}
               <p className="text-xs font-medium">
-                Kéo thả hoặc bấm để tải lên đáp án
+                {copy.dropSolution}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                PDF, JPG, PNG · tối đa 20MB
+                {copy.solutionFormats}
               </p>
             </label>
             {answerKeyFiles.length > 0 && (
@@ -615,12 +616,12 @@ export const GradeWorkspace = ({
                         <p className="text-[11px] text-muted-foreground">
                           {formatBytes(answerKeySizes[f.key])}
                           {formatBytes(answerKeySizes[f.key]) ? " · " : ""}
-                          vừa tải lên
+                          {copy.justUploaded}
                         </p>
                       </div>
                       <button
                         type="button"
-                        aria-label="Bỏ tệp"
+                        aria-label={copy.removeFile}
                         onClick={() => {
                           setAnswerKeyFiles(
                             answerKeyFiles.filter((x) => x.key !== f.key),
@@ -650,7 +651,7 @@ export const GradeWorkspace = ({
                 disabled={requestResubmitMutation.isPending}
                 onClick={() => setResubmitOpen(true)}
               >
-                <RotateCcw className="size-4" /> Yêu cầu nộp lại
+                <RotateCcw className="size-4" /> {copy.requestResubmit}
               </Button>
             ) : (
               <div className="space-y-2 rounded-lg border p-3">
@@ -659,7 +660,7 @@ export const GradeWorkspace = ({
                   onChange={(e) => setResubmitNote(e.target.value)}
                   rows={2}
                   maxLength={2000}
-                  placeholder="Nhận xét cho học sinh (không bắt buộc)"
+                  placeholder={copy.commentOptional}
                   className="w-full resize-none rounded-md border bg-surface-container-lowest px-3 py-2 text-sm outline-none focus:border-primary"
                 />
                 <div className="flex items-center gap-2">
@@ -668,14 +669,14 @@ export const GradeWorkspace = ({
                     loading={requestResubmitMutation.isPending}
                     onClick={doRequestResubmit}
                   >
-                    Gửi yêu cầu
+                    {copy.sendRequest}
                   </Button>
                   <Button
                     variant="ghost"
                     disabled={requestResubmitMutation.isPending}
                     onClick={() => setResubmitOpen(false)}
                   >
-                    Hủy
+                    {copy.cancel}
                   </Button>
                 </div>
               </div>
@@ -685,7 +686,7 @@ export const GradeWorkspace = ({
               loading={gradeMutation.isPending}
               onClick={() => doSave("list")}
             >
-              <Check className="size-4" /> Lưu &amp; trả bài cho học sinh
+              <Check className="size-4" /> {copy.saveAndReturn}
             </Button>
             <Button
               variant="outline"
@@ -693,7 +694,7 @@ export const GradeWorkspace = ({
               loading={gradeMutation.isPending}
               onClick={() => doSave("next")}
             >
-              <SkipForward className="size-4" /> Lưu &amp; chấm bài tiếp theo
+              <SkipForward className="size-4" /> {copy.saveAndNext}
             </Button>
           </div>
         </div>
@@ -703,7 +704,7 @@ export const GradeWorkspace = ({
             <>
               <div>
                 <p className="mb-2 text-sm font-semibold">
-                  Điểm số{" "}
+                  {copy.scoreLabel}{" "}
                   <span className="font-normal text-muted-foreground">
                     (thang 10)
                   </span>
@@ -716,36 +717,36 @@ export const GradeWorkspace = ({
                 </div>
                 {exercise.gradedAt && (
                   <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <ClipboardCheck className="size-3.5" /> Gia sư đã chấm ·{" "}
+                    <ClipboardCheck className="size-3.5" /> {copy.gradedBy} ·{" "}
                     {fmtDateTime(exercise.gradedAt)}
                   </p>
                 )}
               </div>
 
               <div>
-                <p className="mb-1.5 text-sm font-semibold">Nhận xét</p>
+                <p className="mb-1.5 text-sm font-semibold">{copy.commentLabel}</p>
                 <div className="min-h-16 rounded-md border border-input bg-surface-container-lowest px-3 py-2.5 text-sm">
-                  {exercise.comment?.trim() || "Không có nhận xét."}
+                  {exercise.comment?.trim() || copy.noComment}
                 </div>
               </div>
 
               <div>
                 <p className="mb-1.5 text-sm font-semibold">
-                  Lời giải / đáp án
+                  {copy.solutionLabel}
                 </p>
                 <p className="rounded-lg border border-dashed border-border/70 bg-muted/20 px-3 py-6 text-center text-xs text-muted-foreground">
-                  Gia sư chưa đính kèm lời giải cho bài này.
+                  {copy.noSolution}
                 </p>
               </div>
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Bài làm đang chờ gia sư chấm điểm.
+              {copy.awaitingGrade}
             </p>
           )}
           <Button variant="outline" className="w-full" asChild>
             <Link href={backHref}>
-              <ChevronLeft className="size-4" /> Quay lại
+              <ChevronLeft className="size-4" /> {copy.back}
             </Link>
           </Button>
         </div>

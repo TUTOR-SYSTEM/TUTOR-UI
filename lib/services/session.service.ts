@@ -1,5 +1,6 @@
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
-import { apiGet, useGet, usePost, usePut, useDelete } from "@/lib/axios/query";
+import { apiGet, useGet, useGetAll, usePost, usePut, useDelete } from "@/lib/axios/query";
+import { useMemo } from "react";
 import type { UseQueryOptions } from "@tanstack/react-query";
 import type {
   ApiResponse,
@@ -16,6 +17,26 @@ import type {
 // ─── Query keys ──────────────────────────────────────────────────────────────
 
 export const SESSIONS_QUERY_KEY = ["sessions"] as const;
+
+/** Toàn bộ buổi học (mọi trang); giữ nguyên hình dạng `StudentSessionsResponse`. */
+export function useAllSessions(enabled = true) {
+  const all = useGetAll<StudentSessionListItem, StudentSessionsResponse>(
+    [...SESSIONS_QUERY_KEY, "all"],
+    "/sessions",
+    { pick: (p) => p.sessions, enabled },
+  );
+  const data = useMemo<StudentSessionsResponse | undefined>(
+    () =>
+      all.data
+        ? {
+            sessions: all.data,
+            pagination: { total: all.data.length, page: 1, limit: all.data.length, totalPages: 1 },
+          }
+        : undefined,
+    [all.data],
+  );
+  return { ...all, data };
+}
 
 // ─── Plain functions ─────────────────────────────────────────────────────────
 
@@ -74,7 +95,10 @@ export function useSessionActions(args?: {
     `/sessions/class/${args?.classId ?? ""}`,
     {
       enabled: !!args?.classId,
-      select: (raw) => unwrapApiData<StudentSessionListItem[]>(raw) ?? [],
+      select: (raw) => {
+        const d = unwrapApiData<unknown>(raw);
+        return Array.isArray(d) ? (d as StudentSessionListItem[]) : [];
+      },
       ...args?.byClassOptions,
     },
   );

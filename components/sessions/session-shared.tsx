@@ -15,69 +15,24 @@ import type {
   SessionStatus,
 } from "@/types/session.types";
 import { downloadStoredFile } from "@/lib/download-file";
+import { currentLocaleTag } from "@/lib/i18n/locale-tag";
 
 /* ─── Session status ─── */
-export const SESSION_STATUS_META: Record<
-  SessionStatus,
-  { label: string; className: string }
-> = {
-  SCHEDULED: {
-    label: "Sắp diễn ra",
-    className:
-      "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/50 dark:bg-blue-950/30 dark:text-blue-400",
-  },
-  ONGOING: {
-    label: "Đang diễn ra",
-    className:
-      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-400",
-  },
-  COMPLETED: {
-    label: "Đã kết thúc",
-    className:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-400",
-  },
-  CANCELLED: {
-    label: "Đã hủy",
-    className:
-      "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/50 dark:bg-rose-950/30 dark:text-rose-400",
-  },
-  POSTPONED: {
-    label: "Tạm hoãn",
-    className:
-      "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300",
-  },
+export const SESSION_STATUS_CLASS: Record<SessionStatus, string> = {
+  SCHEDULED: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/50 dark:bg-blue-950/30 dark:text-blue-400",
+  ONGOING: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-400",
+  COMPLETED: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-400",
+  CANCELLED: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/50 dark:bg-rose-950/30 dark:text-rose-400",
+  POSTPONED: "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300",
 };
 
 /* ─── Submission (exercise) status ─── */
-export const EXERCISE_STATUS_META: Record<
-  ExerciseStatus | "NOT_SUBMITTED",
-  { label: string; className: string }
-> = {
-  NOT_SUBMITTED: {
-    label: "Chưa nộp",
-    className:
-      "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300",
-  },
-  ASSIGNED: {
-    label: "Chưa nộp",
-    className:
-      "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300",
-  },
-  SUBMITTED: {
-    label: "Đã nộp — chờ chấm",
-    className:
-      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-400",
-  },
-  GRADED: {
-    label: "Đã chấm điểm",
-    className:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-400",
-  },
-  RESUBMIT: {
-    label: "Cần nộp lại",
-    className:
-      "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/50 dark:bg-rose-950/30 dark:text-rose-400",
-  },
+export const EXERCISE_STATUS_CLASS: Record<ExerciseStatus | "NOT_SUBMITTED", string> = {
+  NOT_SUBMITTED: "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300",
+  ASSIGNED: "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300",
+  SUBMITTED: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-400",
+  GRADED: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-400",
+  RESUBMIT: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/50 dark:bg-rose-950/30 dark:text-rose-400",
 };
 
 export const StatusBadge = ({
@@ -97,11 +52,11 @@ export const StatusBadge = ({
   </span>
 );
 
-/* ─── Date/time formatters (vi-VN) ─── */
+/* ─── Date/time formatters (follow UI language) ─── */
 export const fmtDate = (iso?: string | null) => {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("vi-VN");
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString(currentLocaleTag());
 };
 
 export const fmtTime = (iso?: string | null) => {
@@ -109,7 +64,7 @@ export const fmtTime = (iso?: string | null) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ""
-    : d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    : d.toLocaleTimeString(currentLocaleTag(), { hour: "2-digit", minute: "2-digit" });
 };
 
 export const fmtDateTime = (iso?: string | null) => {

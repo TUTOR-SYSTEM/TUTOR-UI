@@ -1,7 +1,7 @@
 "use client";
 
 import { currentPersonName } from "@/lib/format/person-name";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -45,19 +45,20 @@ import type {
 } from "@/types/session.types";
 import {
   DownloadFileRow,
-  EXERCISE_STATUS_META,
-  SESSION_STATUS_META,
   StatusBadge,
   fmtDate,
   fmtDateTime,
   fmtTime,
 } from "@/components/sessions/session-shared";
 import { pickUploadFiles } from "@/lib/upload-policy";
+import { useExerciseSubmitCopy } from "@/hooks/useExerciseSubmitCopy.hook";
+import { useSessionStatusMeta } from "@/hooks/useSessionStatusMeta.hook";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
 
 /* ─── Upload form helpers ─────────────────────────────────────────────────── */
 
 const ACCEPTED_FORMAT_PILLS = [
-  "Ảnh",
+  "image",
   "PDF",
   "Word",
   "Excel",
@@ -133,11 +134,14 @@ export const ExerciseSubmitPage = ({
   classId: string;
   sessionId: string;
 }) => {
+  const { sessionMeta: SESSION_STATUS_META, exerciseMeta: EXERCISE_STATUS_META } = useSessionStatusMeta();
   const queryClient = useQueryClient();
   const studentId = useCurrentUserId();
   const role = useCurrentUserRole();
   const isTutor = role === "TUTOR";
   const isParent = role === "PARENT";
+  const copy = useExerciseSubmitCopy();
+  useDocumentTitle(copy.pageTitle);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [staged, setStaged] = useState<SessionFile[]>([]);
@@ -192,7 +196,7 @@ export const ExerciseSubmitPage = ({
   /* ── Tutor name: lấy từ chi tiết buổi (học sinh không gọi được GET /users/get-by-field) ── */
   const sessionTutor = session?.tutor;
   const tutorName = useMemo(
-    () => (sessionTutor ? fullName(sessionTutor) || "Gia sư" : "Gia sư"),
+    () => (sessionTutor ? fullName(sessionTutor) || copy.tutorFallback : copy.tutorFallback),
     [sessionTutor],
   );
 
@@ -232,9 +236,9 @@ export const ExerciseSubmitPage = ({
       }
       setStaged((prev) => [...prev, ...uploaded]);
       setStagedSizes((prev) => ({ ...prev, ...sizes }));
-      toast.success(`Đã tải lên ${uploaded.length} tệp`);
+      toast.success(copy.uploadedToast(uploaded.length));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Tải tệp thất bại"));
+      toast.error(getErrorMessage(err, copy.uploadFailed));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -264,7 +268,7 @@ export const ExerciseSubmitPage = ({
   /* ── Submit (create first submission or resubmit) ── */
   const handleSubmit = useCallback(async () => {
     if (staged.length === 0) {
-      toast.error("Vui lòng tải lên ít nhất một tệp bài làm");
+      toast.error(copy.needFile);
       return;
     }
     if (!studentId || !tutorId) {
@@ -278,8 +282,8 @@ export const ExerciseSubmitPage = ({
       });
       toast.error(
         !studentId
-          ? "Thiếu thông tin học sinh (không đọc được tài khoản đang đăng nhập)"
-          : "Thiếu thông tin gia sư của buổi học",
+          ? copy.missingStudent
+          : copy.missingTutor,
       );
       return;
     }
@@ -298,12 +302,12 @@ export const ExerciseSubmitPage = ({
           exerciseUrls: staged,
         });
       }
-      toast.success("Đã nộp bài thành công!");
+      toast.success(copy.submitSuccess);
       setStaged([]);
       setResubmitOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["exercises"] });
     } catch (err) {
-      toast.error(getErrorMessage(err, "Nộp bài thất bại"));
+      toast.error(getErrorMessage(err, copy.submitFailed));
     } finally {
       setSubmitting(false);
     }
@@ -314,7 +318,7 @@ export const ExerciseSubmitPage = ({
   if (sessionLoading) {
     return (
       <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Đang tải buổi học…
+        <Loader2 className="size-4 animate-spin" /> {copy.loadingSession}
       </div>
     );
   }
@@ -323,11 +327,11 @@ export const ExerciseSubmitPage = ({
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-16">
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-10 text-center text-sm text-rose-600 dark:border-rose-900/50 dark:bg-rose-950/20">
-          {getErrorMessage(sessionError, "Không tìm thấy buổi học")}
+          {getErrorMessage(sessionError, copy.sessionNotFound)}
         </div>
         <div className="mt-4 text-center">
           <Button asChild variant="outline" size="sm" className="w-auto!">
-            <Link href={`/classes/${classId}`}>Về lớp học</Link>
+            <Link href={`/classes/${classId}`}>{copy.backToClass}</Link>
           </Button>
         </div>
       </div>
@@ -348,7 +352,7 @@ export const ExerciseSubmitPage = ({
       {/* Breadcrumb */}
       <nav className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
         <Link href="/classes" className="hover:text-foreground">
-          Lớp học
+          {copy.classBreadcrumb}
         </Link>
         <ChevronRight className="size-3.5" />
         <Link href={`/classes/${classId}`} className="hover:text-foreground">
@@ -359,13 +363,13 @@ export const ExerciseSubmitPage = ({
           href={`/classes/${classId}/sessions/${sessionId}`}
           className="hover:text-foreground"
         >
-          Buổi {session.sessionNumber}
+          {copy.sessionLabel} {session.sessionNumber}
         </Link>
         <ChevronRight className="size-3.5" />
-        <span className="font-medium text-foreground">Nộp bài</span>
+        <span className="font-medium text-foreground">{copy.submitTitle}</span>
         {isParent && (
           <StatusBadge
-            label="Chỉ xem"
+            label={copy.viewOnly}
             className="border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300"
           />
         )}
@@ -384,30 +388,30 @@ export const ExerciseSubmitPage = ({
             {meta.label}
           </span>
           <span className="rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-medium">
-            Buổi {String(session.sessionNumber).padStart(2, "0")}
+            {copy.sessionLabel} {String(session.sessionNumber).padStart(2, "0")}
           </span>
         </div>
 
         <h1 className="mt-3 text-2xl font-bold text-white">
-          {session.title || `Buổi học ${session.sessionNumber}`}
+          {session.title || copy.sessionTitleFallback(session.sessionNumber)}
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm text-white/80">
           {session.class.name}{" "}
           <span className="font-mono text-white/60">
             ({session.class.code})
           </span>{" "}
-          · Gia sư: {tutorName}
+          · {copy.tutorPrefix} {tutorName}
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <InfoTile
             icon={Calendar}
-            label="Ngày"
+            label={copy.dateLabel}
             value={fmtDate(session.startAt)}
           />
           <InfoTile
             icon={Clock}
-            label="Giờ"
+            label={copy.timeLabel}
             value={
               fmtTime(session.startAt)
                 ? `${fmtTime(session.startAt)} – ${fmtTime(session.endAt)}`
@@ -416,13 +420,13 @@ export const ExerciseSubmitPage = ({
           />
           <InfoTile
             icon={MapPin}
-            label="Địa điểm"
+            label={copy.locationLabel}
             value={session.location || "—"}
           />
           <InfoTile
             icon={Users}
-            label="Sĩ số"
-            value={roster?.length ? `${roster.length} học sinh` : "—"}
+            label={copy.rosterLabel}
+            value={roster?.length ? copy.studentsCount(roster.length) : "—"}
           />
         </div>
       </div>
@@ -431,7 +435,7 @@ export const ExerciseSubmitPage = ({
         {/* Main column */}
         <div className="space-y-5 lg:col-span-2">
           {(session.objectives ?? []).length > 0 && (
-            <Panel title="Mục tiêu buổi học" icon={Target}>
+            <Panel title={copy.goalsTitle} icon={Target}>
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {session.objectives.map((objective, i) => (
                   <div key={i} className="flex items-start gap-2 text-sm">
@@ -443,7 +447,7 @@ export const ExerciseSubmitPage = ({
             </Panel>
           )}
 
-          <Panel title="Nội dung buổi học" icon={ListChecks}>
+          <Panel title={copy.contentTitle} icon={ListChecks}>
             {(session.agenda ?? []).length > 0 ? (
               <div className="space-y-4">
                 {session.agenda.map((item, i) => (
@@ -474,12 +478,12 @@ export const ExerciseSubmitPage = ({
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Chưa có nội dung được cập nhật cho buổi học này.
+                {copy.noContent}
               </p>
             )}
           </Panel>
 
-          <Panel title="Tài liệu buổi học" icon={FileText}>
+          <Panel title={copy.materialsTitle} icon={FileText}>
             {session.theoryUrls.length > 0 ? (
               <div className="space-y-2">
                 {session.theoryUrls.map((f) => (
@@ -488,18 +492,18 @@ export const ExerciseSubmitPage = ({
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Chưa có tài liệu cho buổi học này.
+                {copy.noMaterials}
               </p>
             )}
           </Panel>
 
           <Panel
-            title="Bài tập về nhà"
+            title={copy.homeworkTitle}
             icon={ClipboardList}
             action={
               session.exerciseDueAt ? (
                 <StatusBadge
-                  label={`Hạn nộp ${fmtDate(session.exerciseDueAt)}`}
+                  label={copy.dueLabel(fmtDate(session.exerciseDueAt))}
                   className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-400"
                 />
               ) : undefined
@@ -508,7 +512,7 @@ export const ExerciseSubmitPage = ({
             {exercisesLocked ? (
               <p className="flex items-center gap-1.5 rounded-lg border border-dashed border-border/70 bg-muted/20 px-3 py-2.5 text-sm text-muted-foreground">
                 <Lock className="size-4 shrink-0" />
-                Bài tập sẽ hiển thị sau khi buổi học kết thúc.
+                {copy.homeworkLater}
               </p>
             ) : session.exerciseUrls.length > 0 ? (
               <div className="space-y-2">
@@ -518,26 +522,26 @@ export const ExerciseSubmitPage = ({
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Chưa có bài tập được giao cho buổi học này.
+                {copy.noHomework}
               </p>
             )}
           </Panel>
 
           {/* Grade result */}
           {submission?.status === "GRADED" && (
-            <Panel title="Kết quả chấm bài" icon={ClipboardCheck}>
+            <Panel title={copy.resultTitle} icon={ClipboardCheck}>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 <div className="flex size-20 shrink-0 flex-col items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
                   <span className="text-3xl font-bold tabular-nums leading-none">
                     {submission.score ?? "—"}
                   </span>
                   <span className="mt-0.5 text-[10px] uppercase">
-                    / 10 điểm
+                    {copy.scoreOutOf10}
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-                    <CheckCircle2 className="size-4" /> Gia sư đã chấm điểm
+                    <CheckCircle2 className="size-4" /> {copy.gradedByTutor}
                     {submission.gradedAt && (
                       <span className="font-normal text-muted-foreground">
                         · {fmtDateTime(submission.gradedAt)}
@@ -546,10 +550,10 @@ export const ExerciseSubmitPage = ({
                   </p>
                   <div className="mt-2 rounded-lg border border-border/60 bg-muted/30 p-3">
                     <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                      <MessageSquareText className="size-3.5" /> Nhận xét
+                      <MessageSquareText className="size-3.5" /> {copy.commentLabel}
                     </p>
                     <p className="mt-1 text-sm">
-                      {submission.comment?.trim() || "Không có nhận xét."}
+                      {submission.comment?.trim() || copy.noComment}
                     </p>
                   </div>
                 </div>
@@ -560,7 +564,7 @@ export const ExerciseSubmitPage = ({
           {/* Tutor's detailed solution — shown only after grading, when the tutor attached one */}
           {submission?.status === "GRADED" &&
             (submission.answerKeyUrls ?? []).length > 0 && (
-              <Panel title="Bài giải chi tiết" icon={FileText}>
+              <Panel title={copy.solutionTitle} icon={FileText}>
                 <div className="space-y-2">
                   {submission.answerKeyUrls.map((f) => (
                     <DownloadFileRow key={f.key} file={f} />
@@ -571,7 +575,7 @@ export const ExerciseSubmitPage = ({
 
           {/* Submission */}
           <Panel
-            title={isParent ? "Bài làm của học sinh" : "Bài làm của tôi"}
+            title={isParent ? copy.submissionTitleParent : copy.submissionTitleSelf}
             icon={Send}
             action={
               submission ? (
@@ -589,7 +593,7 @@ export const ExerciseSubmitPage = ({
           >
             {exerciseLoading ? (
               <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" /> Đang tải bài nộp…
+                <Loader2 className="size-4 animate-spin" /> {copy.loadingSubmission}
               </div>
             ) : (
               <div className="space-y-4">
@@ -597,7 +601,7 @@ export const ExerciseSubmitPage = ({
                 {submission && submission.exerciseUrls.length > 0 && (
                   <div>
                     <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      Đã nộp · {fmtDateTime(submission.updatedAt)}
+                      {copy.submittedPrefix} · {fmtDateTime(submission.updatedAt)}
                     </p>
                     <div className="space-y-2">
                       {submission.exerciseUrls.map((f) => (
@@ -613,12 +617,12 @@ export const ExerciseSubmitPage = ({
                           className="mt-3 w-auto!"
                           onClick={() => setResubmitOpen(true)}
                         >
-                          <Upload className="size-4" /> Nộp lại bài
+                          <Upload className="size-4" /> {copy.resubmit}
                         </Button>
                       )}
                     {submission.status === "GRADED" && (
                       <p className="mt-3 text-xs text-muted-foreground">
-                        Bài đã được chấm điểm — không thể nộp lại.
+                        {copy.gradedLocked}
                       </p>
                     )}
                   </div>
@@ -631,7 +635,7 @@ export const ExerciseSubmitPage = ({
                     <div className="space-y-3">
                       {submission && (
                         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                          Nộp lại — tải tệp mới
+                          {copy.resubmitNewFiles}
                         </p>
                       )}
 
@@ -668,11 +672,11 @@ export const ExerciseSubmitPage = ({
                           <div>
                             <p className="text-sm font-medium">
                               {uploading
-                                ? "Đang tải lên…"
-                                : "Kéo thả tệp vào đây, hoặc bấm để chọn"}
+                                ? copy.uploading
+                                : copy.dropHint}
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              Hỗ trợ chọn nhiều tệp cùng lúc
+                              {copy.multiHint}
                             </p>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
@@ -689,7 +693,7 @@ export const ExerciseSubmitPage = ({
                       ) : (
                         <div className="space-y-2">
                           <p className="text-xs font-medium text-muted-foreground">
-                            Đã chọn {staged.length} tệp
+                            {copy.selectedCount(staged.length)}
                           </p>
                           <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                             {staged.map((f) => (
@@ -728,7 +732,7 @@ export const ExerciseSubmitPage = ({
                                 <Plus className="size-5 text-muted-foreground" />
                               )}
                               <span className="text-[10px] font-medium text-muted-foreground">
-                                Thêm tệp
+                                {copy.addFile}
                               </span>
                             </label>
                           </div>
@@ -755,7 +759,7 @@ export const ExerciseSubmitPage = ({
                           ) : (
                             <Send className="size-4" />
                           )}
-                          {submission ? "Nộp lại bài" : "Nộp bài"}
+                          {submission ? copy.resubmit : copy.submit}
                         </Button>
                         {submission && resubmitOpen && (
                           <Button
@@ -765,7 +769,7 @@ export const ExerciseSubmitPage = ({
                               setStaged([]);
                             }}
                           >
-                            Hủy
+                            {copy.cancel}
                           </Button>
                         )}
                       </div>
@@ -774,13 +778,13 @@ export const ExerciseSubmitPage = ({
 
                 {!submission && !canSubmit && !isParent && (
                   <p className="text-sm text-muted-foreground">
-                    Buổi học đã hủy — không thể nộp bài.
+                    {copy.sessionCancelled}
                   </p>
                 )}
 
                 {isParent && !submission && (
                   <p className="text-sm text-muted-foreground">
-                    Học sinh chưa nộp bài cho buổi học này.
+                    {copy.notSubmittedYet}
                   </p>
                 )}
               </div>
@@ -790,7 +794,7 @@ export const ExerciseSubmitPage = ({
 
         {/* Sidebar */}
         <div className="space-y-5">
-          <Panel title="Gia sư phụ trách">
+          <Panel title={copy.tutorPanel}>
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                 {initialsOf(tutorName)}
@@ -798,20 +802,20 @@ export const ExerciseSubmitPage = ({
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{tutorName}</p>
                 <p className="text-xs text-muted-foreground">
-                  Gia sư môn {session.class.subject}
+                  {copy.tutorSubject} {session.class.subject}
                 </p>
               </div>
             </div>
           </Panel>
 
-          <Panel title="Thông tin buổi học">
+          <Panel title={copy.infoPanel}>
             <dl className="space-y-2.5 text-sm">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Ngày học</dt>
+                <dt className="text-muted-foreground">{copy.dayLabel}</dt>
                 <dd className="font-medium">{fmtDate(session.startAt)}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Thời gian</dt>
+                <dt className="text-muted-foreground">{copy.infoTimeLabel}</dt>
                 <dd className="font-medium">
                   {fmtTime(session.startAt)
                     ? `${fmtTime(session.startAt)} – ${fmtTime(session.endAt)}`
@@ -819,28 +823,28 @@ export const ExerciseSubmitPage = ({
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Địa điểm</dt>
+                <dt className="text-muted-foreground">{copy.infoLocationLabel}</dt>
                 <dd className="font-medium">{session.location || "—"}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Hình thức</dt>
+                <dt className="text-muted-foreground">{copy.formatLabel}</dt>
                 <dd className="font-medium">
-                  {session.location ? "Trực tiếp" : "Trực tuyến"}
+                  {session.location ? copy.inPerson : copy.online}
                 </dd>
               </div>
             </dl>
           </Panel>
 
           <Panel
-            title={isParent ? "Điểm danh của học sinh" : "Điểm danh của tôi"}
+            title={isParent ? copy.attendanceParent : copy.attendanceSelf}
           >
             {!canAttend ? (
               <div className="flex items-center gap-3 rounded-xl bg-muted/40 px-4 py-3">
                 <CheckCircle2 className="size-5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold">Chưa diễn ra</p>
+                  <p className="text-sm font-semibold">{copy.notStarted}</p>
                   <p className="text-xs text-muted-foreground">
-                    Điểm danh sẽ được cập nhật sau buổi học
+                    {copy.attendanceLater}
                   </p>
                 </div>
               </div>
@@ -851,25 +855,25 @@ export const ExerciseSubmitPage = ({
                   myAttendance.present ? "bg-emerald-600" : "bg-rose-600",
                 )}
               >
-                {myAttendance.present ? "Có mặt" : "Vắng mặt"}
+                {myAttendance.present ? copy.present : copy.absent}
               </span>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Chưa có dữ liệu điểm danh.
+                {copy.noAttendance}
               </p>
             )}
           </Panel>
 
           <div className="rounded-2xl bg-emerald-900 px-6 py-6 text-white dark:bg-emerald-950">
-            <h3 className="text-base font-semibold text-white">Có câu hỏi về buổi học?</h3>
+            <h3 className="text-base font-semibold text-white">{copy.questionTitle}</h3>
             <p className="mt-1 text-sm text-emerald-100">
-              Nhắn trực tiếp cho gia sư
+              {copy.questionDesc}
             </p>
             <Button
               asChild
               className="mt-4 w-full bg-white dark:bg-card text-emerald-900 hover:bg-emerald-50"
             >
-              <Link href="/discussions">Gửi tin nhắn cho {tutorName}</Link>
+              <Link href="/discussions">{copy.messageTutor} {tutorName}</Link>
             </Button>
           </div>
         </div>

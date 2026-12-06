@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -15,55 +15,61 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { Button } from "@/components/ui/button.ui";
 import { useAiChat } from "@/hooks/useAiChat.hook";
+import { useAiChatCopy } from "@/hooks/useAiChatCopy.hook";
+import { useCurrentUserRoleOrNull } from "@/hooks/useCurrentUserRole";
+import { AI_CHAT_ROLES } from "@/lib/rbac/route-access";
+import type { AiAnalysisTaskId } from "@/lib/i18n/ai-chat.dictionary";
 import { cn } from "@/lib/utils";
 
 type AnalysisTask = {
-  id: string;
-  label: string;
-  description: string;
+  id: AiAnalysisTaskId;
   icon: LucideIcon;
   prompt: string;
 };
 
+/** Nhãn/mô tả lấy từ `aiChatDictionary`; prompt gửi BE giữ tiếng Việt. */
 const ANALYSIS_TASKS: AnalysisTask[] = [
   {
     id: "overview",
-    label: "Tổng quan hôm nay",
-    description: "Buổi học, bài tập và việc cần chú ý hôm nay",
     icon: LayoutDashboard,
     prompt:
       "Phân tích tổng quan hoạt động hôm nay: buổi học, bài tập chờ chấm và việc cần chú ý.",
   },
   {
     id: "fees",
-    label: "Phân tích học phí",
-    description: "Tình hình thu học phí tháng này",
     icon: Wallet,
     prompt:
       "Phân tích tình hình học phí tháng này: đã thu, chưa thu, quá hạn và học sinh cần nhắc đóng phí.",
   },
   {
     id: "exercises",
-    label: "Tiến độ bài tập",
-    description: "Bài đã giao, chờ chấm và học sinh chưa nộp",
     icon: ClipboardList,
     prompt:
       "Phân tích tiến độ bài tập: số bài đã giao, đang chờ chấm và học sinh chưa nộp bài.",
   },
   {
     id: "schedule",
-    label: "Lịch dạy tuần này",
-    description: "Buổi học sắp tới và xung đột lịch (nếu có)",
     icon: CalendarClock,
     prompt:
       "Phân tích lịch dạy tuần này: các buổi học sắp tới và xung đột lịch nếu có.",
   },
 ];
 
+/* Chỉ mount khi role được phép dùng AI (cùng danh sách với `/ai-chat`), tránh chạy hook cho ADMIN. */
 export default function AiAnalysisWidget() {
+  const role = useCurrentUserRoleOrNull();
+  if (!role || !AI_CHAT_ROLES.includes(role)) return null;
+  return <AiAnalysisWidgetInner />;
+}
+
+function AiAnalysisWidgetInner() {
+  const copy = useAiChatCopy();
   const [open, setOpen] = useState(false);
   const [activeTask, setActiveTask] = useState<AnalysisTask | null>(null);
+  /** Index của messages ngay trước lượt hiện tại — chỉ lấy reply sinh ra sau mốc này. */
+  const [runStart, setRunStart] = useState(0);
   const { messages, sendMessage, reset, isSending } = useAiChat();
 
   const resultRef = useRef<HTMLDivElement>(null);
@@ -75,9 +81,18 @@ export default function AiAnalysisWidget() {
     });
   }, [messages]);
 
-  const lastReply = [...messages].reverse().find((m) => m.role === "assistant");
+  /**
+   * R-19: `messages` luôn bắt đầu bằng lời chào của trợ lý, nên "assistant message cuối" sẽ là
+   * lời chào (lần đầu) hoặc đáp án của lần chạy trước (khi chạy lại). Chỉ tìm reply trong phần
+   * tin nhắn phát sinh sau khi bấm chạy tác vụ hiện tại.
+   */
+  const currentReply = useMemo(
+    () => messages.slice(runStart).find((m) => m.role === "assistant"),
+    [messages, runStart],
+  );
 
   const runTask = async (task: AnalysisTask) => {
+    setRunStart(messages.length);
     setActiveTask(task);
     await sendMessage(task.prompt);
   };
@@ -103,41 +118,52 @@ export default function AiAnalysisWidget() {
           <div className="flex items-center justify-between border-b border-border bg-primary px-4 py-3 text-primary-foreground">
             <div className="flex items-center gap-2">
               {activeTask ? (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-xs"
                   onClick={backToMenu}
-                  title="Chọn tác vụ khác"
-                  className="rounded-md p-1 -ml-1 transition-colors hover:bg-white/15"
+                  title={copy.widget.backTitle}
+                  aria-label={copy.widget.backTitle}
+                  className="-ml-1 text-primary-foreground hover:bg-white/15"
                 >
                   <ArrowLeft className="size-4" />
-                </button>
+                </Button>
               ) : (
                 <Sparkles className="size-5" />
               )}
               <span className="text-sm font-semibold">
-                {activeTask ? activeTask.label : "Phân tích AI"}
+                {activeTask
+                  ? copy.widget.tasks[activeTask.id].label
+                  : copy.widget.title}
               </span>
             </div>
             <div className="flex items-center gap-1">
               {activeTask && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
                   onClick={() => void runTask(activeTask)}
-                  title="Phân tích lại"
+                  title={copy.widget.rerunTitle}
+                  aria-label={copy.widget.rerunTitle}
                   disabled={isSending}
-                  className="rounded-md p-1.5 transition-colors hover:bg-white/15 disabled:opacity-50"
+                  className="text-primary-foreground hover:bg-white/15"
                 >
                   <RotateCcw className="size-4" />
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={close}
-                title="Đóng"
-                className="rounded-md p-1.5 transition-colors hover:bg-white/15"
+                title={copy.widget.closeTitle}
+                aria-label={copy.widget.closeTitle}
+                className="text-primary-foreground hover:bg-white/15"
               >
                 <X className="size-4" />
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -147,7 +173,7 @@ export default function AiAnalysisWidget() {
               ref={resultRef}
               className="flex-1 space-y-3 overflow-y-auto p-4"
             >
-              {isSending && !lastReply?.content ? (
+              {!currentReply?.content ? (
                 <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-muted px-3.5 py-3 w-fit">
                   <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.3s]" />
                   <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground [animation-delay:-0.15s]" />
@@ -155,7 +181,7 @@ export default function AiAnalysisWidget() {
                 </div>
               ) : (
                 <div className="whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-muted px-3.5 py-2.5 text-sm text-foreground">
-                  {lastReply?.content}
+                  {currentReply?.content}
                 </div>
               )}
 
@@ -164,7 +190,7 @@ export default function AiAnalysisWidget() {
                 onClick={() => reset()}
                 className="flex w-fit items-center gap-1.5 text-xs font-medium text-primary hover:underline"
               >
-                Hỏi tiếp trong Trợ lý AI
+                {copy.widget.continueInChat}
                 <ExternalLink className="size-3" />
               </Link>
             </div>
@@ -173,12 +199,13 @@ export default function AiAnalysisWidget() {
               {ANALYSIS_TASKS.map((task) => {
                 const Icon = task.icon;
                 return (
-                  <button
+                  <Button
                     key={task.id}
                     type="button"
+                    variant="ghost"
                     onClick={() => void runTask(task)}
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-xl border border-border bg-background p-3 text-left",
+                      "flex h-auto! w-full! items-start justify-start gap-3 rounded-xl border border-border bg-background p-3 text-left",
                       "transition-colors hover:border-primary/50 hover:bg-muted",
                     )}
                   >
@@ -187,13 +214,13 @@ export default function AiAnalysisWidget() {
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground">
-                        {task.label}
+                        {copy.widget.tasks[task.id].label}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {task.description}
+                        {copy.widget.tasks[task.id].description}
                       </p>
                     </div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -202,18 +229,20 @@ export default function AiAnalysisWidget() {
       )}
 
       {/* Floating toggle button */}
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={() => setOpen((v) => !v)}
-        title={open ? "Đóng phân tích AI" : "Phân tích AI"}
+        title={open ? copy.widget.closeTitle : copy.widget.openTitle}
+        aria-label={open ? copy.widget.closeTitle : copy.widget.openTitle}
         className={cn(
-          "flex size-14 items-center justify-center rounded-full shadow-lg",
+          "flex h-14! w-14 items-center justify-center rounded-full shadow-lg",
           "bg-primary text-primary-foreground transition-all hover:scale-105 hover:bg-primary/90",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         )}
       >
         {open ? <X className="size-6" /> : <Sparkles className="size-6" />}
-      </button>
+      </Button>
     </div>
   );
 }

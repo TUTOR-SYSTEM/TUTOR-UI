@@ -86,7 +86,10 @@ export function useUserActions(args?: {
     {
       params: args?.byField,
       enabled: !!args?.byField,
-      select: (raw) => unwrapApiData<ApiUser[]>(raw) ?? [],
+      select: (raw) => {
+        const d = unwrapApiData<unknown>(raw);
+        return Array.isArray(d) ? (d as ApiUser[]) : [];
+      },
       ...args?.byFieldOptions,
     },
   );
@@ -100,21 +103,27 @@ export function useUserActions(args?: {
     "/curriculum/grades",
     {
       enabled: false,
-      select: (raw) => unwrapApiData<UserGrade[]>(raw) ?? [],
+      select: (raw) => {
+        const d = unwrapApiData<unknown>(raw);
+        return Array.isArray(d) ? (d as UserGrade[]) : [];
+      },
       ...args?.allGradesOptions,
     },
   );
 
   /**
-   * Fetch grades assigned to current user. Disabled by default: gateway has no
-   * `GET /users/grades` (404 on every mount). Enable via `userGradesOptions` once it exists.
+   * Fetch grades assigned to current user (`GET /users/grades`). Disabled by default so
+   * roles that do not need it (STUDENT/PARENT) do not call it; enable via `userGradesOptions`.
    */
   const userGrades = useGet<ApiResponse<UserGrade[]>, UserGrade[]>(
     ["user-grades"],
     "/users/grades",
     {
       enabled: false,
-      select: (raw) => unwrapApiData<UserGrade[]>(raw) ?? [],
+      select: (raw) => {
+        const d = unwrapApiData<unknown>(raw);
+        return Array.isArray(d) ? (d as UserGrade[]) : [];
+      },
       ...args?.userGradesOptions,
     },
   );

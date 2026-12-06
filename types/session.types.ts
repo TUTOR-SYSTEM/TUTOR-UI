@@ -92,6 +92,10 @@ export type CreateSessionPayload = {
   title?: string;
   description?: string;
   location?: string;
+  lessonId?: string | null;
+  note?: string;
+  theoryUrls?: SessionFile[];
+  exerciseUrls?: SessionFile[];
 };
 
 /** `PUT /sessions/:id` body — gateway `updateSessionSchema` (all optional). */

@@ -4,12 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, Calendar, Layers, Pencil, Plus, Search} from "lucide-react";
 
-import { useGet } from "@/lib/axios/query";
-import { unwrapApiData } from "@/lib/axios/api-unwrap";
-import type {
-  CurriculumFramework,
-  CurriculumFrameworksApiPayload,
-} from "@/types";
+import type { CurriculumFramework } from "@/types";
 
 import { CurriculumFormDialog } from "../dialog/curriculum-form-dialog";
 import { DeleteCurriculumDialog } from "../dialog/delete-curriculum-dialog";
@@ -23,7 +18,7 @@ import UsageGuides, {
 import { useCurriculumCopy } from "@/hooks/useCurriculumCopy.hook";
 import { cn } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/axios";
-import { CURRICULUM_QUERY_KEY } from "@/lib/services/curriculum.service";
+import { useCurriculumActions } from "@/lib/services/curriculum.service";
 import { DeleteIcon } from "@/components/ui/delete-icon.ui";
 
 /* ─── Icon color presets ─────────────────────────────────── */
@@ -117,22 +112,14 @@ export const CurriculumListPage = () => {
     null,
   );
 
-  const params: Record<string, unknown> = { page, limit: pageSize };
-  if (search.trim()) params.search = search.trim();
-
   const {
     data: apiPayload,
     isPending,
     isError,
     error,
-  } = useGet<unknown, CurriculumFrameworksApiPayload>(
-    [...CURRICULUM_QUERY_KEY, page, pageSize, search],
-    "/curriculum",
-    {
-      params,
-      select: (raw) => unwrapApiData<CurriculumFrameworksApiPayload>(raw),
-    },
-  );
+  } = useCurriculumActions({
+    listPage: { page, limit: pageSize, search: search.trim() || undefined },
+  }).listPage;
 
   const handleSearch = () => {
     setSearch(searchInput.trim());

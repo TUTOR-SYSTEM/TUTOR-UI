@@ -16,6 +16,8 @@ export type AuthDictionary = {
     backToLogin: string;
     back: string;
     footer: string;
+    checkingSession: string;
+    redirecting: string;
   };
   hero: {
     brand: string;
@@ -44,6 +46,7 @@ export type AuthDictionary = {
     forgotPassword: string;
     submit: string;
     errorFallback: string;
+    oauthFailed: string;
     noAccount: string;
     registerNow: string;
   };
@@ -64,6 +67,7 @@ export type AuthDictionary = {
     submit: string;
     pendingLabel: string;
     errorFallback: string;
+    registeredNotice: string;
     haveAccount: string;
     signIn: string;
   };
@@ -81,6 +85,7 @@ export type AuthDictionary = {
     sentMessageSuffix: string;
     enterCode: string;
     resend: string;
+    resendIn: string;
   };
   resetPassword: {
     heading: string;
@@ -157,6 +162,8 @@ const vi: AuthDictionary = {
     backToLogin: "Quay lại đăng nhập",
     back: "Quay lại",
     footer: "© 2026 Gia Sư Pro · Hỗ trợ · Điều khoản",
+    checkingSession: "Đang kiểm tra phiên đăng nhập…",
+    redirecting: "Đang chuyển hướng…",
   },
   hero: {
     brand: "Gia Sư Pro",
@@ -187,6 +194,7 @@ const vi: AuthDictionary = {
     forgotPassword: "Quên mật khẩu?",
     submit: "Đăng nhập",
     errorFallback: "Đăng nhập thất bại",
+    oauthFailed: "Đăng nhập bằng mạng xã hội thất bại. Vui lòng thử lại.",
     noAccount: "Chưa có tài khoản gia sư?",
     registerNow: "Đăng ký ngay",
   },
@@ -207,6 +215,8 @@ const vi: AuthDictionary = {
     submit: "Đăng ký",
     pendingLabel: "Đang tạo tài khoản…",
     errorFallback: "Đăng ký thất bại",
+    registeredNotice:
+      "Đăng ký thành công. Hãy kiểm tra email để xác minh tài khoản.",
     haveAccount: "Đã có tài khoản?",
     signIn: "Đăng nhập",
   },
@@ -224,6 +234,7 @@ const vi: AuthDictionary = {
     sentMessageSuffix: "Mã có hiệu lực trong 5 phút.",
     enterCode: "Nhập mã xác nhận",
     resend: "Gửi lại email",
+    resendIn: "Gửi lại sau {s}s",
   },
   resetPassword: {
     heading: "Đặt mật khẩu mới",
@@ -303,6 +314,8 @@ const en: AuthDictionary = {
     backToLogin: "Back to sign in",
     back: "Back",
     footer: "© 2026 Gia Sư Pro · Support · Terms",
+    checkingSession: "Checking your session…",
+    redirecting: "Redirecting…",
   },
   hero: {
     brand: "Gia Sư Pro",
@@ -333,6 +346,7 @@ const en: AuthDictionary = {
     forgotPassword: "Forgot password?",
     submit: "Sign in",
     errorFallback: "Sign in failed",
+    oauthFailed: "Social sign-in failed. Please try again.",
     noAccount: "Don't have a tutor account?",
     registerNow: "Register now",
   },
@@ -353,6 +367,8 @@ const en: AuthDictionary = {
     submit: "Register",
     pendingLabel: "Creating account…",
     errorFallback: "Registration failed",
+    registeredNotice:
+      "Registration successful. Please check your email to verify your account.",
     haveAccount: "Already have an account?",
     signIn: "Sign in",
   },
@@ -370,6 +386,7 @@ const en: AuthDictionary = {
     sentMessageSuffix: "The code is valid for 5 minutes.",
     enterCode: "Enter verification code",
     resend: "Resend email",
+    resendIn: "Resend in {s}s",
   },
   resetPassword: {
     heading: "Set a new password",

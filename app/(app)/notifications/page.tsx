@@ -1,12 +1,10 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Link from "next/link";
-import { Clock, Loader2, X } from "lucide-react";
-
-import { Search } from "lucide-react";
+import { Clock, Loader2, Search, X } from "lucide-react";
 
 import {
   useNotificationActions,
@@ -15,136 +13,86 @@ import {
 } from "@/lib/services/notification.service";
 import { getErrorMessage } from "@/lib/axios";
 import { safeRedirectHref } from "@/lib/notification-redirect";
-import type { NotificationType, ApiNotification } from "@/types";
+import { cn } from "@/lib/utils";
+import { useNotificationsCopy } from "@/hooks/useNotificationsCopy.hook";
+import type {
+  NotificationsDictionary,
+} from "@/lib/i18n/notifications.dictionary";
+import type { NotificationType, ApiNotification, Language } from "@/types";
 import UsageGuides, {
   type UsageGuideStep,
 } from "@/components/ui/usage-guide.ui";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.ui";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table.ui";
 import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
+import { Pagination } from "@/components/ui/pagination.ui";
 
 /* ─── Config ─── */
-const TYPE_LABELS: Record<NotificationType, string> = {
-  SYSTEM: "Hệ thống",
-  TUITION: "Học phí",
-  STUDENT: "Học sinh",
-  TUTOR: "Gia sư",
-};
-
-const TYPE_TABS: {
-  label: string;
-  value: NotificationType | "";
-  dot: string;
-}[] = [
-  { label: "Tất cả", value: "", dot: "" },
-  { label: "Hệ thống", value: "SYSTEM", dot: "#2563EB" },
-  { label: "Học phí", value: "TUITION", dot: "#F97316" },
-  { label: "Học sinh", value: "STUDENT", dot: "#0E9F8E" },
-  { label: "Gia sư", value: "TUTOR", dot: "#7C3AED" },
+const TYPE_TABS: { value: NotificationType | ""; dotClass: string }[] = [
+  { value: "", dotClass: "" },
+  { value: "SYSTEM", dotClass: "bg-blue-600" },
+  { value: "TUITION", dotClass: "bg-orange-500" },
+  { value: "STUDENT", dotClass: "bg-emerald-600" },
+  { value: "TUTOR", dotClass: "bg-violet-600" },
 ];
 
-const TYPE_BADGE: Record<string, string> = {
-  TUITION: "bg-[#FFF0E6] text-[#E85D24] dark:bg-[#E85D24]/15 dark:text-[#FF9A6B]",
-  SYSTEM: "bg-[#EEF2FF] text-[#4F46E5] dark:bg-[#4F46E5]/15 dark:text-[#A5B4FC]",
-  STUDENT: "bg-[#E4F6EF] text-[#0B7A6D] dark:bg-[#0E9F8E]/15 dark:text-[#5EEAD4]",
-  TUTOR: "bg-[#F3E8FF] text-[#7C3AED] dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD]",
+const TYPE_BADGE: Record<NotificationType, string> = {
+  TUITION: "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300",
+  SYSTEM: "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300",
+  STUDENT: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+  TUTOR: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
 };
-const FALLBACK_BADGE = "bg-muted text-foreground";
+const FALLBACK_BADGE = "bg-muted text-muted-foreground";
 
 const PAGE_SIZE = 5;
-
-const USAGE_GUIDE_STEPS: UsageGuideStep[] = [
-  {
-    n: 1,
-    title: "Lọc theo nhóm",
-    body: (
-      <>
-        Chọn các thẻ{" "}
-        <span className="font-semibold text-[#4F46E5]">Hệ thống</span>,{" "}
-        <span className="font-semibold text-[#E85D24]">Học phí</span>,{" "}
-        <span className="font-semibold text-[#0E9F8E]">Học sinh</span>,{" "}
-        <span className="font-semibold text-[#7C3AED]">Gia sư</span> ở thanh
-        lọc để thu hẹp danh sách.
-      </>
-    ),
-  },
-  {
-    n: 2,
-    title: "Xem chi tiết",
-    body: (
-      <>
-        Nhấn một dòng hoặc nút{" "}
-        <span className="font-semibold text-[#0E9F8E]">Xem →</span> để mở
-        toàn bộ nội dung ở khung bên phải.
-      </>
-    ),
-  },
-  {
-    n: 3,
-    title: "Chấm cam = chưa đọc",
-    body: (
-      <>
-        Dòng có chấm cam là thông báo chưa đọc; mở chi tiết rồi nhấn{" "}
-        <span className="font-semibold text-[#16302b]">Đánh dấu đã đọc</span>{" "}
-        để cập nhật.
-      </>
-    ),
-  },
-  {
-    n: 4,
-    title: "Phân trang",
-    body: (
-      <>
-        Dữ liệu được tải từ server theo trang. Dùng nút{" "}
-        <span className="font-semibold text-[#16302b]">Trước / Sau</span> để
-        điều hướng.
-      </>
-    ),
-  },
-];
-
-const USAGE_GUIDE_WARNING = (
-  <>
-    <span className="font-semibold text-[#E85D24]">Lưu ý:</span> Thông báo tự
-    động lưu trong 30 ngày rồi được dọn khỏi danh sách. Hãy xử lý sớm các mục{" "}
-    <span className="font-semibold text-[#E85D24]">Học phí</span> và{" "}
-    <span className="font-semibold text-[#0E9F8E]">Học sinh</span> còn chưa
-    đọc để không bỏ lỡ.
-  </>
-);
 
 /* ─── Detail Panel ─── */
 function DetailPanel({
   notification,
+  copy,
   onClose,
   onMarkRead,
+  markingRead,
 }: {
   notification: ApiNotification;
+  copy: NotificationsDictionary & { language: Language };
   onClose: () => void;
   onMarkRead: (id: string) => void;
+  markingRead: boolean;
 }) {
   const badge = TYPE_BADGE[notification.type] ?? FALLBACK_BADGE;
-  const date = new Date(notification.createdAt).toLocaleString("vi-VN", {
+  const locale = copy.language === "vi" ? "vi-VN" : "en-US";
+  const date = new Date(notification.createdAt).toLocaleString(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
+  const actionHref = safeRedirectHref(
+    notification.detailUrl ?? notification.redirectUrl,
+  );
 
   return (
     <div className="flex w-95 shrink-0 flex-col rounded-xl border border-border bg-card shadow-sm overflow-y-auto">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-border-light px-5 pt-5 pb-4">
         <span className={`rounded-md px-2.5 py-0.5 text-xs font-semibold ${badge}`}>
-          {TYPE_LABELS[notification.type]}
+          {copy.typeLabels[notification.type]}
         </span>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
           onClick={onClose}
-          aria-label="Đóng"
+          aria-label={copy.detailPanel.close}
           className="text-muted-foreground"
         >
           <X />
@@ -172,23 +120,24 @@ function DetailPanel({
           </p>
         )}
 
-        {safeRedirectHref(notification.detailUrl ?? notification.redirectUrl) && (
+        {actionHref && (
           <Link
-            href={safeRedirectHref(notification.detailUrl ?? notification.redirectUrl) ?? "/notifications"}
-            className="mt-1 w-full rounded-lg border border-[#0E9F8E] py-2 text-center text-sm font-semibold text-[#0E9F8E] hover:bg-primary-soft transition-colors"
+            href={actionHref}
+            className="mt-1 w-full rounded-lg border border-primary py-2 text-center text-sm font-semibold text-primary transition-colors hover:bg-primary-soft"
           >
-            {notification.actionLabel ?? "Xem chi tiết"}
+            {notification.actionLabel ?? copy.detailPanel.defaultAction}
           </Link>
         )}
 
         {!notification.isRead && (
-          <button
+          <Button
             type="button"
             onClick={() => onMarkRead(notification.id)}
-            className="mt-1 w-full rounded-lg bg-[#0E9F8E] py-2 text-sm font-semibold text-white hover:bg-[#0b7a6d] transition-colors"
+            loading={markingRead}
+            className="mt-1 w-full"
           >
-            Đánh dấu đã đọc
-          </button>
+            {copy.detailPanel.markRead}
+          </Button>
         )}
       </div>
     </div>
@@ -198,10 +147,13 @@ function DetailPanel({
 /* ─── Component ─── */
 export default function NotificationsPage() {
   const queryClient = useQueryClient();
+  const copy = useNotificationsCopy();
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<NotificationType | "">("");
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Giữ nguyên object đã chọn thay vì tra lại trong list của trang hiện tại — đổi trang/tab/
+  // tìm kiếm hay refetch nền không làm panel chi tiết biến mất.
+  const [selected, setSelected] = useState<ApiNotification | null>(null);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
@@ -217,7 +169,11 @@ export default function NotificationsPage() {
     [page, search, activeTab],
   );
 
-  const notificationActions = useNotificationActions({ list: params });
+  const notificationActions = useNotificationActions({
+    list: params,
+    detailId: selected?.id,
+    detailOptions: { enabled: !!selected },
+  });
   const {
     data: apiPayload,
     isPending,
@@ -225,30 +181,43 @@ export default function NotificationsPage() {
     error,
   } = notificationActions.list;
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const notificationList = apiPayload?.data ?? [];
   const pagination = apiPayload?.pagination;
   const totalPages = pagination?.totalPages ?? 1;
 
   /* ── mark as read ── */
   const markRead = notificationActions.markRead;
-  const markReadOptions = {
-    onSuccess: () => invalidate(),
-    onError: (err: Error) =>
-      toast.error(getErrorMessage(err, "Không thể đánh dấu đã đọc")),
+  const handleMarkRead = (id: string) => {
+    markRead.mutate(id, {
+      onSuccess: () => {
+        setSelected((prev) =>
+          prev && prev.id === id ? { ...prev, isRead: true } : prev,
+        );
+        invalidate();
+      },
+      onError: (err) =>
+        toast.error(getErrorMessage(err, copy.toast.markReadError)),
+    });
   };
 
   const counts = useNotificationCounts();
 
+  // Ưu tiên chi tiết mới nhất từ server; trong lúc tải thì dùng bản ghi đã chọn.
   const selectedNotification =
-    notificationList.find((n) => n.id === selectedId) ?? null;
+    notificationActions.detail.data ?? selected;
 
   const openDetail = (n: ApiNotification) => {
-    setSelectedId(n.id);
+    setSelected(n);
     if (!n.isRead) {
-      markRead.mutate(n.id, markReadOptions);
+      handleMarkRead(n.id);
     }
   };
+
+  const usageSteps: UsageGuideStep[] = copy.usageGuide.steps.map((step) => ({
+    n: step.n,
+    title: step.title,
+    body: step.body,
+  }));
 
   return (
     <div className="flex flex-col gap-5">
@@ -263,7 +232,7 @@ export default function NotificationsPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Tìm theo tiêu đề..."
+            placeholder={copy.searchPlaceholder}
             className="w-56 rounded-lg pl-9 pr-3 md:text-sm"
           />
         </div>
@@ -276,6 +245,7 @@ export default function NotificationsPage() {
             ? (counts[tab.value as NotificationType] ?? 0)
             : counts.total;
           const isActive = activeTab === tab.value;
+          const label = tab.value ? copy.typeLabels[tab.value] : copy.allTab;
           return (
             <Button
               key={tab.value}
@@ -285,23 +255,19 @@ export default function NotificationsPage() {
                 setActiveTab(tab.value);
                 setPage(1);
               }}
-              className={`h-9 gap-1.5 rounded-full px-4 text-sm font-medium transition-colors ${
-                isActive
-                  ? "bg-[#0E9F8E] text-white shadow-sm hover:bg-[#0b7a6d]"
-                  : "text-foreground hover:border-[#0E9F8E]/40 hover:text-[#0E9F8E]"
-              }`}
+              className="h-9! gap-1.5 rounded-full px-4 text-sm font-medium"
             >
-              {tab.dot && !isActive && (
-                <span
-                  className="size-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: tab.dot }}
-                />
+              {tab.dotClass && !isActive && (
+                <span className={cn("size-2 shrink-0 rounded-full", tab.dotClass)} />
               )}
-              {tab.label}
+              {label}
               <span
-                className={`rounded-full px-1.5 py-0.5 text-xs font-semibold ${
-                  isActive ? "bg-white/20 text-white" : "bg-muted text-foreground"
-                }`}
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-xs font-semibold",
+                  isActive
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-muted text-muted-foreground",
+                )}
               >
                 {count}
               </span>
@@ -320,7 +286,12 @@ export default function NotificationsPage() {
             <Table className="w-full text-sm">
               <TableHeader>
                 <TableRow>
-                  {["Thứ tự", "Loại", "Nội dung", "Chi tiết"].map((col, i) => (
+                  {[
+                    copy.columns.index,
+                    copy.columns.type,
+                    copy.columns.content,
+                    copy.columns.detail,
+                  ].map((col, i) => (
                     <TableHead
                       key={col}
                       className={`${i === 3 ? "w-24 text-center" : ""} ${i === 0 ? "w-14" : ""} ${i === 1 ? "w-28" : ""}`}
@@ -344,8 +315,11 @@ export default function NotificationsPage() {
 
                 {isError && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-14 text-center text-red-500">
-                      {getErrorMessage(error, "Không thể tải thông báo.")}
+                    <TableCell
+                      colSpan={4}
+                      className="py-14 text-center text-destructive"
+                    >
+                      {getErrorMessage(error, copy.loadError)}
                     </TableCell>
                   </TableRow>
                 )}
@@ -354,7 +328,7 @@ export default function NotificationsPage() {
                   !isError &&
                   notificationList.map((n, i) => {
                     const badge = TYPE_BADGE[n.type] ?? FALLBACK_BADGE;
-                    const isSelected = n.id === selectedId;
+                    const isSelected = n.id === selectedNotification?.id;
                     return (
                       <TableRow
                         key={n.id}
@@ -376,7 +350,7 @@ export default function NotificationsPage() {
                           <span
                             className={`rounded-md px-2.5 py-0.5 text-xs font-semibold ${badge}`}
                           >
-                            {TYPE_LABELS[n.type]}
+                            {copy.typeLabels[n.type]}
                           </span>
                         </TableCell>
 
@@ -384,12 +358,10 @@ export default function NotificationsPage() {
                         <TableCell className="px-4 py-4">
                           <div className="flex items-start gap-2">
                             <span
-                              className="mt-1 size-2 shrink-0 rounded-full"
-                              style={{
-                                backgroundColor: n.isRead
-                                  ? "transparent"
-                                  : "#F97316",
-                              }}
+                              className={cn(
+                                "mt-1 size-2 shrink-0 rounded-full",
+                                n.isRead ? "bg-transparent" : "bg-orange-500",
+                              )}
                             />
                             <div>
                               <p
@@ -420,9 +392,9 @@ export default function NotificationsPage() {
                               e.stopPropagation();
                               openDetail(n);
                             }}
-                            className="h-auto w-auto p-0 text-sm font-medium text-[#0E9F8E]"
+                            className="h-auto! w-auto! p-0 text-sm font-medium"
                           >
-                            Xem →
+                            {copy.viewDetail}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -435,7 +407,7 @@ export default function NotificationsPage() {
                       colSpan={4}
                       className="py-14 text-center text-muted-foreground"
                     >
-                      Không có thông báo nào.
+                      {copy.empty}
                     </TableCell>
                   </TableRow>
                 )}
@@ -445,39 +417,12 @@ export default function NotificationsPage() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-end gap-1 border-t border-border-light px-4 py-3">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="w-auto px-3 text-foreground"
-              >
-                Trước
-              </Button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <Button
-                  key={p}
-                  type="button"
-                  variant={p === page ? "default" : "ghost"}
-                  size="icon-sm"
-                  onClick={() => setPage(p)}
-                  className={`text-sm font-medium ${p === page ? "bg-[#0E9F8E] text-white hover:bg-[#0b7a6d]" : "text-foreground"}`}
-                >
-                  {p}
-                </Button>
-              ))}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                className="w-auto px-3 text-foreground"
-              >
-                Sau
-              </Button>
+            <div className="border-t border-border-light px-4 py-3">
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+              />
             </div>
           )}
         </div>
@@ -486,13 +431,19 @@ export default function NotificationsPage() {
         {selectedNotification && (
           <DetailPanel
             notification={selectedNotification}
-            onClose={() => setSelectedId(null)}
-            onMarkRead={(id) => markRead.mutate(id, markReadOptions)}
+            copy={copy}
+            onClose={() => setSelected(null)}
+            onMarkRead={handleMarkRead}
+            markingRead={markRead.isPending}
           />
         )}
       </div>
 
-      <UsageGuides steps={USAGE_GUIDE_STEPS} warning={USAGE_GUIDE_WARNING} />
+      <UsageGuides
+        title={copy.usageGuide.title}
+        steps={usageSteps}
+        warning={copy.usageGuide.warning}
+      />
     </div>
   );
 }

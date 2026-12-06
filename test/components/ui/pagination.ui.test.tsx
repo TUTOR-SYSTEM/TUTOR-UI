@@ -55,6 +55,16 @@ describe("Pagination", () => {
     expect(container.querySelector('[data-slot="pagination"]')).toBeInTheDocument();
   });
 
+  it("condenses long page ranges into ellipses instead of rendering every page", () => {
+    render(<Pagination page={10} totalPages={30} onPageChange={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "10" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "30" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "15" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("…")).toHaveLength(2);
+  });
+
   it("renders the rows-per-page label when onPageSizeChange is provided", () => {
     render(
       <Pagination

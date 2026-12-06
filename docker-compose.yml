@@ -6,7 +6,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api-tutor.haiphan.org/api}
         GIT_COMMIT: ${GIT_COMMIT:-unknown}
-    image: tutor-ui:latest
+    image: ui:latest
     container_name: ui
     env_file:
       - docker.env

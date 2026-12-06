@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button.ui";
 import { useAuth } from "@/components/providers/auth.provider";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
@@ -66,6 +67,21 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
   useEffect(() => {
     if (isAuthenticated) router.replace("/");
   }, [isAuthenticated, router]);
+
+  // OAuth callback quay về `/login?error=oauth_failed`: báo lỗi rồi xóa param khỏi URL để
+  // reload/back không hiện lại toast.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error") !== "oauth_failed") return;
+    toast.error(t.oauthFailed);
+    params.delete("error");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (query ? `?${query}` : ""),
+    );
+  }, [t.oauthFailed]);
 
   const { login: loginMutation } = useAuthActions();
 
@@ -157,20 +173,21 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
           const Icon = r.icon;
           const active = role === r.key;
           return (
-            <button
+            <Button
               key={r.key}
               type="button"
+              variant="ghost"
               onClick={() => setRole(r.key)}
               className={cn(
-                "flex flex-1 flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-medium transition",
+                "h-auto! flex-1 flex-col items-center gap-1 rounded-xl px-2.5 py-2.5 text-xs font-medium transition hover:bg-transparent!",
                 active
-                  ? "bg-white text-primary shadow-sm dark:bg-card"
+                  ? "bg-white! text-primary shadow-sm hover:bg-white! dark:bg-card! dark:hover:bg-card!"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               <Icon className="size-4" aria-hidden />
               {r.label}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -220,8 +237,10 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
             </Link>
           }
           endAdornment={
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={
                 showPassword ? shared.hidePassword : shared.showPassword
@@ -233,7 +252,7 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
               ) : (
                 <Eye className="size-4" aria-hidden />
               )}
-            </button>
+            </Button>
           }
           error={form.formState.errors.password?.message}
           data-testid="login-password-input"

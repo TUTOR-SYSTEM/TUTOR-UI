@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, KeyRound } from "lucide-react";
+import { Check, Eye, EyeOff, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { Dialog } from "@/components/ui/dialog-form.ui";
@@ -11,6 +11,7 @@ import { getErrorMessage } from "@/lib/axios";
 import { newPasswordError } from "@/lib/auth/password-policy";
 import { useStudentActions } from "@/lib/services/student.service";
 import { useStudentsCopy } from "@/hooks/useStudentsCopy.hook";
+import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
 import type { Student } from "@/types";
 
@@ -28,11 +29,14 @@ export function SetStudentPasswordDialog({
 }: SetStudentPasswordDialogProps) {
   const copy = useStudentsCopy();
   const common = useCommonCopy();
+  const { shared } = useAuthCopy();
   const { setPassword: setStudentPassword } = useStudentActions({
     generateCodeOptions: { enabled: false },
   });
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const t = copy.setPasswordDialog;
 
@@ -94,26 +98,48 @@ export function SetStudentPasswordDialog({
         }}
       >
         <FormField label={t.passwordLabel} htmlFor="set-student-password" error={error ?? undefined}>
-          <Input
-            id="set-student-password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={copy.addDialog.passwordPlaceholder}
-            invalid={!!error}
-            autoFocus
-          />
+                    <div className="relative">
+  <Input
+              id="set-student-password"
+              type={showPassword ? "text" : "password"}
+              className="pr-10"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={copy.addDialog.passwordPlaceholder}
+              invalid={!!error}
+              autoFocus
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? shared.hidePassword : shared.showPassword}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+            </button>
+          </div>
         </FormField>
         <FormField label={t.confirmLabel} htmlFor="set-student-password-confirm">
-          <Input
-            id="set-student-password-confirm"
-            type="password"
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            placeholder={copy.addDialog.passwordPlaceholder}
-          />
+                    <div className="relative">
+  <Input
+              id="set-student-password-confirm"
+              type={showConfirm ? "text" : "password"}
+              className="pr-10"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder={copy.addDialog.passwordPlaceholder}
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirm((v) => !v)}
+              aria-label={showConfirm ? shared.hidePassword : shared.showPassword}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition hover:text-foreground"
+            >
+              {showConfirm ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+            </button>
+          </div>
         </FormField>
       </form>
     </Dialog>

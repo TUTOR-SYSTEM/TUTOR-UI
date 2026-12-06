@@ -19,8 +19,12 @@ import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table.ui";
 import { cn } from "@/lib/utils";
-import { getErrorMessage } from "@/lib/axios";
-import { useSessionActions } from "@/lib/services/session.service";
+import { axiosInstance, getErrorMessage } from "@/lib/axios";
+import { buildSessionsFromSchedules } from "../components/session-generation";
+import {
+  SESSIONS_QUERY_KEY,
+  useSessionActions,
+} from "@/lib/services/session.service";
 import { useGet } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { CreateSessionDialog } from "../dialog/create-session-dialog";
@@ -40,14 +44,13 @@ import { mapApiToStudent } from "@/lib/students/map-api-student";
 import { useLocale } from "@/hooks/useLocale.hook";
 import { DeleteIcon } from "@/components/ui/delete-icon.ui";
 import type { CurriculumDetail } from "@/types";
-import { useClassActions } from "@/lib/services/class.service";
+import { CLASSES_QUERY_KEY, useClassActions } from "@/lib/services/class.service";
 import { useScheduleActions } from "@/lib/services/schedule.service";
 import { useClassesCopy } from "@/hooks/useClassesCopy.hook";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import type { ClassesDictionary } from "@/lib/i18n/classes.dictionary";
 import Image from "next/image";
 import type {
-  ClassDetailDto,
   ClassStatus,
   ClassStudentDto,
   DisplayStatus,
@@ -174,27 +177,33 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
     useClassActions().update;
 
   const {
-    data: classRaw,
-    isLoading,
-    error,
-  } = useGet(["class-detail", classId], `/classes/${classId}`, {
-    enabled: !!classId,
+    detail: classDetail,
+    students: studentsQuery,
+  } = useClassActions({
+    detailId: classId,
+    detailOptions: { enabled: !!classId },
+    studentsClassId: classId,
+    studentsOptions: { enabled: !!classId },
   });
 
   const {
-    data: studentsRaw,
+    data: classData,
+    isLoading,
+    error,
+  } = classDetail;
+
+  const {
+    data: studentsData,
     isLoading: studentsLoading,
     refetch: refetchStudents,
-  } = useGet(["class-students", classId], `/classes/${classId}/students`, {
-    enabled: !!classId,
-  });
+  } = studentsQuery;
 
   const [enrollOpen, setEnrollOpen] = useState(false);
   const [createStudentOpen, setCreateStudentOpen] = useState(false);
 
   const cls = useMemo(() => {
-    if (!classRaw) return null;
-    const d = unwrapApiData<ClassDetailDto>(classRaw);
+    if (!classData) return null;
+    const d = classData;
     return {
       id: d.id,
       name: d.name,
@@ -208,7 +217,7 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
       totalStudents: d.studentCount,
       curriculumId: d.curriculumId,
     };
-  }, [classRaw]);
+  }, [classData]);
 
   // Chương của từng bài giảng trong chương trình đang gắn với lớp (để hiển thị dưới mỗi buổi).
   const { data: curriculumRaw } = useGet<unknown>(
@@ -240,16 +249,14 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
     }
   }, [lessonsError]);
 
-  const { data: sessionsRaw, isLoading: sessionsLoading } = useGet(
-    ["class-sessions", classId],
-    "/sessions",
-    { params: { classId, limit: 100 }, enabled: !!classId },
-  );
+  const { data: sessionsData, isLoading: sessionsLoading } = useSessionActions({
+    classId,
+    byClassOptions: { enabled: !!classId },
+  }).byClass;
 
   const students = useMemo(() => {
-    if (!studentsRaw) return [];
-    return unwrapApiData<ClassStudentDto[]>(studentsRaw) ?? [];
-  }, [studentsRaw]);
+    return studentsData ?? [];
+  }, [studentsData]);
 
   const lessons = useMemo(() => {
     if (!lessonsRaw) return [];
@@ -266,15 +273,8 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
   }, [lessonsRaw]);
 
   const sessions = useMemo(() => {
-    if (!sessionsRaw) return [];
-    const d = unwrapApiData<
-      { sessions: SessionDto[] } | { data: SessionDto[] } | SessionDto[]
-    >(sessionsRaw);
-    if (!d) return [];
-    if (Array.isArray(d)) return d;
-    if ("sessions" in d) return d.sessions ?? [];
-    return d.data ?? [];
-  }, [sessionsRaw]);
+    return (sessionsData ?? []) as SessionDto[];
+  }, [sessionsData]);
 
   const filteredStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
@@ -458,7 +458,7 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
   );
 
   const refetchSessions = () =>
-    queryClient.invalidateQueries({ queryKey: ["class-sessions", classId] });
+    queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
 
   const classStatusLabel = useMemo(
     () =>
@@ -478,9 +478,7 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
       {
         onSuccess: () => {
           toast.success(detail.changeClassStatus.success);
-          queryClient.invalidateQueries({
-            queryKey: ["class-detail", classId],
-          });
+          queryClient.invalidateQueries({ queryKey: CLASSES_QUERY_KEY });
         },
         onError: (err) =>
           toast.error(getErrorMessage(err, detail.changeClassStatus.error)),
@@ -498,6 +496,48 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
       else next.add(id);
       return next;
     });
+
+  /** Sinh các buổi còn thiếu theo lịch cố định từ hôm nay đến hết lớp (BUG-02). */
+  const handleGenerateFromSchedule = async () => {
+    const schedules = classScheduleQuery.data ?? [];
+    if (!classData || schedules.length === 0 || !classData.endTime) {
+      toast.error(detail.sessions.generateNoSchedule);
+      return;
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const classStart = classData.startTime ? new Date(classData.startTime) : today;
+    const from = classStart > today ? classStart : today;
+    const to = new Date(classData.endTime);
+    const lastNumber = sessions.reduce((max, s) => Math.max(max, s.sessionNumber ?? 0), 0);
+    const items = buildSessionsFromSchedules({
+      schedules,
+      from,
+      to,
+      existingStarts: sessions.flatMap((s) => (s.startAt ? [s.startAt] : [])),
+      lastSessionNumber: lastNumber,
+      classLocation: classData.location ?? "",
+    });
+    if (items.length === 0) {
+      toast.info(detail.sessions.generateNothing);
+      return;
+    }
+    setSessionBusy(true);
+    try {
+      for (let i = 0; i < items.length; i += 50) {
+        await axiosInstance.post("/sessions/bulk", {
+          classId,
+          sessions: items.slice(i, i + 50),
+        });
+      }
+      toast.success(detail.sessions.generateSuccess(items.length));
+      refetchSessions();
+    } catch (err) {
+      toast.error(getErrorMessage(err, detail.sessions.generateError));
+    } finally {
+      setSessionBusy(false);
+    }
+  };
 
   const changeStatusSelected = async (
     ids: string[],
@@ -584,21 +624,27 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
             >
               {detail.classStatus[classStatusCopyKey[cls.status]]}
             </span>
-            {cls.rawStatus !== "CLOSED" && (
-              <ClassStatusMenu
-                status={cls.rawStatus}
-                statusLabel={classStatusLabel}
-                onChangeStatus={handleChangeClassStatus}
-                disabled={classStatusUpdating}
-                ariaLabel={detail.changeClassStatus.ariaLabel}
-              />
-            )}
+            <ClassStatusMenu
+              status={cls.rawStatus}
+              statusLabel={classStatusLabel}
+              onChangeStatus={handleChangeClassStatus}
+              disabled={classStatusUpdating}
+              ariaLabel={detail.changeClassStatus.ariaLabel}
+            />
           </div>
           <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
             {cls.description}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="md"
+            onClick={handleGenerateFromSchedule}
+            disabled={sessionBusy}
+          >
+            {detail.sessions.generateFromSchedule}
+          </Button>
           <Button
             variant="default"
             size="md"
@@ -671,7 +717,7 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
               variant="link"
               className="h-auto w-auto px-0 text-sm font-medium"
             >
-              <Link href={`/classes/${cls.id}/students`}>
+              <Link href={`/classes/${cls.id}`}>
                 {detail.students.viewAll(students.length)}
               </Link>
             </Button>
@@ -719,6 +765,7 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
 
       <AddStudentDialog
         open={createStudentOpen}
+        defaultClassId={classId}
 
         onClose={() => setCreateStudentOpen(false)}
 

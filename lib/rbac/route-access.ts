@@ -19,9 +19,11 @@ type RouteAccessRule = {
  * Lưu ý: ADMIN cố tình KHÔNG có trong nhiều route nghiệp vụ (classes, sessions…)
  * vì menu ADMIN chỉ gồm Tổng quan / Gia sư / Học sinh.
  */
+/** Role được dùng AI trợ lý (`/ai-chat` và widget phân tích). */
+export const AI_CHAT_ROLES: readonly UserRole[] = ["TUTOR", "STUDENT", "PARENT"];
+
 export const ROUTE_ACCESS: readonly RouteAccessRule[] = [
   { prefix: "/tutors", allow: ["ADMIN"] },
-  { prefix: "/users", allow: ["ADMIN"] },
   { prefix: "/parents", allow: ["ADMIN"] },
   // Internal/dev pages (API map, API gap report, admin reports) — ADMIN only.
   { prefix: "/flow-request", allow: ["ADMIN"] },
@@ -38,7 +40,7 @@ export const ROUTE_ACCESS: readonly RouteAccessRule[] = [
   { prefix: "/fees", allow: ["TUTOR", "STUDENT", "PARENT"] },
   { prefix: "/discussions", allow: ["TUTOR", "STUDENT", "PARENT"] },
   { prefix: "/notifications", allow: ["ADMIN", "TUTOR", "STUDENT", "PARENT"] },
-  { prefix: "/ai-chat", allow: ["TUTOR", "STUDENT", "PARENT"] },
+  { prefix: "/ai-chat", allow: AI_CHAT_ROLES },
   // Trang legacy (quản lý tài chính cá nhân từ bản mẫu cũ): không có menu và không có API tương
   // ứng ở gateway. Khóa cho mọi role thay vì để mặc định "mọi role đã đăng nhập".
   { prefix: "/accounts", allow: [] },

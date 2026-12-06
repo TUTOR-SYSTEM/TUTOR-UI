@@ -4,7 +4,7 @@ import VerifyOtp from "@/components/auth/verify-otp";
 import { AuthScreen } from "@/components/auth/auth-ui";
 
 export const metadata = {
-  title: "Xác nhận mã | Tutor Pro",
+  title: "Xác nhận mã | Gia Sư Pro",
   description: "Nhập mã xác nhận được gửi tới email của bạn",
 };
 

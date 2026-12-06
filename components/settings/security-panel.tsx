@@ -4,8 +4,9 @@ import { useSettingsCopy } from "@/hooks/useSettingsCopy.hook";
 import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
 import { Label } from "@/components/ui/label.ui";
-import { useMemo, useState } from "react";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/axios";
 import { applyApiFieldErrors } from "@/lib/axios/form-error";
 import { useForm, UseFormRegister } from "react-hook-form";
@@ -13,9 +14,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { useUserActions } from "@/lib/services/user.service";
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from "@/lib/auth/password-policy";
 import { SectionHeading } from "@/components/ui/section-heading.ui";
 // import { Separator } from "@/components/ui/separator.ui"; // TODO: bỏ comment cùng khối "Phiên đăng nhập" bên dưới
-import { SocialAccounts } from "@/components/settings/social-accounts";
 import type { SettingsDictionary } from "@/lib/i18n/settings.dictionary";
 
 /* ─── Change-password schema ─── */
@@ -28,8 +32,8 @@ export function createChangePasswordSchema(v: SettingsDictionary["security"]["va
       currentPassword: z.string().min(1, v.currentRequired),
       newPassword: z
         .string()
-        .min(8, v.min)
-        .max(20, v.max)
+        .min(PASSWORD_MIN_LENGTH, v.min)
+        .max(PASSWORD_MAX_LENGTH, v.max)
         .regex(/[A-Z]/, v.upper)
         .regex(/[a-z]/, v.lower)
         .regex(/[0-9]/, v.digit)
@@ -68,30 +72,42 @@ export function PasswordInput({
   registration?: ReturnType<UseFormRegister<ChangePasswordValues>>;
   error?: string;
 }) {
+  const { security: copy } = useSettingsCopy();
+  const inputId = useId();
+
   return (
     <div>
-      <Label className="mb-1.5 block text-sm font-medium text-foreground">
+      <Label
+        htmlFor={inputId}
+        className="mb-1.5 block text-sm font-medium text-foreground"
+      >
         {label}
       </Label>
       <div className="relative">
         <Input
           {...registration}
+          id={inputId}
           type={show ? "text" : "password"}
-          className={`h-10 w-full rounded-lg border bg-card px-3 pr-10 text-sm text-foreground focus:outline-none focus:ring-2 transition-colors ${
+          invalid={Boolean(error)}
+          className={cn(
+            "h-10 w-full rounded-lg border bg-card px-3 pr-10 text-sm text-foreground transition-colors focus:outline-none focus:ring-2",
             error
-              ? "border-[#ef4444] focus:border-[#ef4444] focus:ring-[#ef4444]/20"
-              : "border-border focus:border-primary focus:ring-primary/20"
-          }`}
+              ? "border-destructive focus:border-destructive focus:ring-destructive/20"
+              : "border-border focus:border-primary focus:ring-primary/20",
+          )}
         />
-        <Button variant="ghost"
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={onToggle}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+          aria-label={show ? copy.hidePassword : copy.showPassword}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
         >
           {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
         </Button>
       </div>
-      {error && <p className="mt-1 text-xs text-[#ef4444]">{error}</p>}
+      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
     </div>
   );
 }
@@ -181,24 +197,17 @@ export function SecurityPanel() {
             </p>
 
             <div className="flex justify-end pt-2">
-              <Button variant="ghost"
+              <Button
                 type="submit"
-                disabled={isPending}
-                className="flex items-center gap-2 rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white transition-all hover:bg-primary-hover disabled:opacity-60"
+                loading={isPending}
+                className="flex items-center gap-2 rounded-lg px-5 text-sm font-semibold"
               >
-                {isPending && <Loader2 className="size-4 animate-spin" />}
                 {isPending ? copy.updatingPassword : copy.updatePassword}
               </Button>
             </div>
           </form>
         </div>
 
-        <div className="hidden self-stretch border-l border-border-light lg:block" />
-
-        <div className="min-w-0 flex-1">
-          <SectionHeading>{copy.socialTitle}</SectionHeading>
-          <SocialAccounts />
-        </div>
       </div>
 
       {/* TODO: tạm ẩn phần "Phiên đăng nhập" (dữ liệu mẫu, chưa có API) — bỏ comment khi có API phiên

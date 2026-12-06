@@ -4,6 +4,12 @@ import type { StudentValidationMessages } from "@/lib/i18n/students.dictionary";
 import { newPasswordError } from "@/lib/auth/password-policy";
 import { GENDER_ENUM } from "@/types";
 
+/** SĐT Việt Nam (khớp BE gateway): 0xxxxxxxxx hoặc +84xxxxxxxxx. Rỗng = không nhập (BUG-D/H3/H4). */
+const VN_PHONE_REGEX = /^(0|\+84)\d{9,10}$/;
+function phoneIssue(value: string): boolean {
+  return value === "" || VN_PHONE_REGEX.test(value);
+}
+
 /** Mật khẩu tùy chọn: để trống = BE tự sinh; nhập thì phải đạt chính sách 8–100, đủ 4 nhóm ký tự. */
 function optionalPasswordIssue(value: string, m: StudentValidationMessages): string | null {
   if (value === "") return null;
@@ -39,11 +45,19 @@ export function buildStudentCreateSchema(
     userCode: z.string().max(50, m.codeMax),
     classCode: z.string(),
     gender: z.nativeEnum(GENDER_ENUM),
-    studentPhone: z.string().trim().max(20, m.phoneMax),
+    studentPhone: z
+      .string()
+      .trim()
+      .max(20, m.phoneMax)
+      .refine(phoneIssue, { message: m.phoneInvalid }),
     school: z.string().trim().max(255, m.schoolMax),
     parentLastName: z.string().trim().min(1, m.required).max(255, m.nameMax),
     parentFirstName: z.string().trim().min(1, m.required).max(255, m.nameMax),
-    parentPhone: z.string().trim().max(20, m.phoneMax),
+    parentPhone: z
+      .string()
+      .trim()
+      .max(20, m.phoneMax)
+      .refine(phoneIssue, { message: m.phoneInvalid }),
     parentEmail: z
       .string()
       .trim()

@@ -16,6 +16,8 @@ export const PARENT_EXERCISES_QUERY_KEY = ["parent", "exercises"] as const;
  */
 export function useParentPortalActions(args?: {
   childId?: string;
+  /** Tắt khi không phải PARENT: `/students/my-children` chỉ dành cho PARENT. */
+  childrenEnabled?: boolean;
   exercisesOptions?: Omit<
     UseQueryOptions<ApiResponse<ParentExercisesPayload>, Error, ParentExerciseRow[]>,
     "queryKey" | "queryFn"
@@ -25,6 +27,7 @@ export function useParentPortalActions(args?: {
     [...PARENT_CHILDREN_QUERY_KEY],
     "/students/my-children",
     {
+      enabled: args?.childrenEnabled ?? true,
       select: (raw) => unwrapApiData<ParentChild[]>(raw) ?? [],
     },
   );

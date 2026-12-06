@@ -8,12 +8,16 @@ import {
   usePost,
   usePut,
   useDelete,
+  useGetAll,
 } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
+import { useMemo } from "react";
 import type {
-  AdminStudentsApiPayload,
   AdminTutorsApiPayload,
+  ApiManagedUser,
+  ApiResponse,
   CreateAdminUserPayload,
+  DeleteResult,
   UpdateAdminUserPayload,
 } from "@/types";
 
@@ -33,7 +37,7 @@ type MutationOptions<TData, TPayload> = UseMutationOptions<
 // ── Tutors (/admin/tutors) ───────────────────────────────────────────────────
 
 export function useAdminTutors(params?: AdminListParams, enabled = true) {
-  return useGet<unknown, AdminTutorsApiPayload>(
+  return useGet<ApiResponse<AdminTutorsApiPayload>, AdminTutorsApiPayload>(
     ["admin", "tutors", "list", params ?? {}],
     "/admin/tutors",
     {
@@ -44,18 +48,41 @@ export function useAdminTutors(params?: AdminListParams, enabled = true) {
   );
 }
 
+/** Toàn bộ gia sư (mọi trang) cho dropdown; giữ nguyên hình dạng `AdminTutorsApiPayload`. */
+export function useAllAdminTutors(enabled = true) {
+  const all = useGetAll<ApiManagedUser, AdminTutorsApiPayload>(
+    ["admin", "tutors", "all"],
+    "/admin/tutors",
+    { pick: (p) => p.tutors, enabled },
+  );
+  const data = useMemo<AdminTutorsApiPayload | undefined>(
+    () =>
+      all.data
+        ? {
+            tutors: all.data,
+            pagination: { total: all.data.length, page: 1, limit: all.data.length, totalPages: 1 },
+          }
+        : undefined,
+    [all.data],
+  );
+  return { ...all, data };
+}
+
 export function useCreateTutor(
-  options?: MutationOptions<unknown, CreateAdminUserPayload>,
+  options?: MutationOptions<ApiResponse<ApiManagedUser>, CreateAdminUserPayload>,
 ) {
-  return usePost<unknown, CreateAdminUserPayload>("/admin/tutors", options);
+  return usePost<ApiResponse<ApiManagedUser>, CreateAdminUserPayload>(
+    "/admin/tutors",
+    options,
+  );
 }
 
 /** Bind the tutor id up front — the mutation body then carries only the update fields. */
 export function useUpdateTutor(
   id: string,
-  options?: MutationOptions<unknown, UpdateAdminUserPayload>,
+  options?: MutationOptions<ApiResponse<ApiManagedUser>, UpdateAdminUserPayload>,
 ) {
-  return usePut<unknown, UpdateAdminUserPayload>(
+  return usePut<ApiResponse<ApiManagedUser>, UpdateAdminUserPayload>(
     `/admin/tutors/${id}`,
     options,
   );
@@ -67,62 +94,45 @@ export function useUpdateTutor(
  * rejects an `id` key in the body.
  */
 export function useUpdateTutorById(
-  options?: MutationOptions<unknown, { id: string } & UpdateAdminUserPayload>,
+  options?: MutationOptions<
+    ApiResponse<ApiManagedUser>,
+    { id: string } & UpdateAdminUserPayload
+  >,
 ) {
-  return useMutation<unknown, Error, { id: string } & UpdateAdminUserPayload>({
+  return useMutation<
+    ApiResponse<ApiManagedUser>,
+    Error,
+    { id: string } & UpdateAdminUserPayload
+  >({
     mutationFn: ({ id, ...body }) =>
-      apiPut<unknown, UpdateAdminUserPayload>(`/admin/tutors/${id}`, body),
+      apiPut<ApiResponse<ApiManagedUser>, UpdateAdminUserPayload>(
+        `/admin/tutors/${id}`,
+        body,
+      ),
     ...options,
   });
 }
 
 /** Admin đặt mật khẩu gia sư — `PUT /admin/tutors/:id/password`. Mật khẩu không bao giờ trả về. */
 export function useSetTutorPassword(
-  options?: MutationOptions<unknown, { id: string; password: string }>,
+  options?: MutationOptions<ApiResponse<unknown>, { id: string; password: string }>,
 ) {
-  return useMutation<unknown, Error, { id: string; password: string }>({
+  return useMutation<ApiResponse<unknown>, Error, { id: string; password: string }>({
     mutationFn: ({ id, password }) =>
-      apiPut<unknown, { password: string }>(`/admin/tutors/${id}/password`, {
-        password,
-      }),
+      apiPut<ApiResponse<unknown>, { password: string }>(
+        `/admin/tutors/${id}/password`,
+        { password },
+      ),
     ...options,
   });
 }
 
-export function useDeleteTutor(options?: MutationOptions<unknown, string>) {
-  return useDelete<unknown, string>((id) => `/admin/tutors/${id}`, options);
-}
-
-// ── Students (/admin/students) ───────────────────────────────────────────────
-
-export function useAdminStudents(params?: AdminListParams, enabled = true) {
-  return useGet<unknown, AdminStudentsApiPayload>(
-    ["admin", "students", "list", params ?? {}],
-    "/admin/students",
-    {
-      params: params as Record<string, unknown> | undefined,
-      enabled,
-      select: (raw) => unwrapApiData<AdminStudentsApiPayload>(raw),
-    },
-  );
-}
-
-export function useCreateStudent(
-  options?: MutationOptions<unknown, CreateAdminUserPayload>,
+export function useDeleteTutor(
+  options?: MutationOptions<ApiResponse<DeleteResult>, string>,
 ) {
-  return usePost<unknown, CreateAdminUserPayload>("/admin/students", options);
-}
-
-export function useUpdateStudent(
-  id: string,
-  options?: MutationOptions<unknown, UpdateAdminUserPayload>,
-) {
-  return usePut<unknown, UpdateAdminUserPayload>(
-    `/admin/students/${id}`,
+  return useDelete<ApiResponse<DeleteResult>, string>(
+    (id) => `/admin/tutors/${id}`,
     options,
   );
 }
 
-export function useDeleteStudent(options?: MutationOptions<unknown, string>) {
-  return useDelete<unknown, string>((id) => `/admin/students/${id}`, options);
-}

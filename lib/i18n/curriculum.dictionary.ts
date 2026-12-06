@@ -69,6 +69,7 @@ export type CurriculumDictionary = {
     descriptionFallbackSubject: string;
     descriptionWarning: string;
     toastSuccess: string;
+    toastNothingDeleted: string;
     toastErrorFallback: string;
   };
   detail: {
@@ -246,6 +247,7 @@ const vi: CurriculumDictionary = {
     descriptionWarning:
       "Hành động này không thể hoàn tác và sẽ xóa tất cả chương và bài học liên quan.",
     toastSuccess: "Đã xóa chương trình",
+    toastNothingDeleted: "Chương trình không tồn tại hoặc đã bị xóa trước đó",
     toastErrorFallback: "Xóa thất bại",
   },
   detail: {
@@ -425,6 +427,7 @@ const en: CurriculumDictionary = {
     descriptionWarning:
       "This action cannot be undone and will delete all related chapters and lessons.",
     toastSuccess: "Curriculum deleted",
+    toastNothingDeleted: "Curriculum no longer exists or was already deleted",
     toastErrorFallback: "Delete failed",
   },
   detail: {

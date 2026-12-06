@@ -28,6 +28,7 @@ import { Checkbox } from "@/components/ui/checkbox.ui";
 import { Select } from "@/components/ui/select.ui";
 import { DatePicker } from "@/components/ui/date-picker.ui";
 import { ClassLocationHint } from "@/components/classes/components/class-location-hint";
+import { useSessionDetailPageCopy } from "@/hooks/useSessionDetailPageCopy.hook";
 import { TimePicker } from "@/components/ui/time-picker.ui";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table.ui";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog.ui";
@@ -39,7 +40,7 @@ import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { SessionMaterialFileRow } from "../components/session-material-file-row";
 import { useAttendanceActions } from "@/lib/services/attendance.service";
-import { useSessionActions } from "@/lib/services/session.service";
+import { useSessionActions, SESSIONS_QUERY_KEY } from "@/lib/services/session.service";
 import type {
   ApiResponse,
   AttendanceRecord,
@@ -47,6 +48,8 @@ import type {
   CurriculumLesson,
 } from "@/types";
 import { currentPersonName } from "@/lib/format/person-name";
+import { currentLocaleTag } from "@/lib/i18n/locale-tag";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
 
 /* ─── Types ─── */
 type SessionStatus =
@@ -92,25 +95,22 @@ type MaterialItem = {
   lessonTitle: string;
 };
 
-/** Status badge — tutor also has a "Xác nhận kết thúc buổi học" button to move to COMPLETED. */
+/** Status badge — tutor also has a copy.endConfirmTitle button to move to COMPLETED. */
 const STATUS_BADGE: Record<
   SessionStatus,
-  { label: string; className: string }
+  { className: string }
 > = {
   SCHEDULED: {
-    label: "Sắp diễn ra",
     className:
       "bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400",
   },
-  ONGOING: { label: "Đang diễn ra", className: "bg-primary/10 text-primary" },
-  COMPLETED: { label: "Kết thúc", className: "bg-muted text-muted-foreground" },
+  ONGOING: { className: "bg-primary/10 text-primary" },
+  COMPLETED: { className: "bg-muted text-muted-foreground" },
   CANCELLED: {
-    label: "Đã hủy",
     className:
       "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400",
   },
   POSTPONED: {
-    label: "Tạm hoãn",
     className:
       "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
   },
@@ -137,14 +137,14 @@ const getInitials = (name: string) =>
 const fmtDate = (iso?: string) => {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("vi-VN");
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString(currentLocaleTag());
 };
 const fmtTime = (iso?: string) => {
   if (!iso) return "";
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ""
-    : d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    : d.toLocaleTimeString(currentLocaleTag(), { hour: "2-digit", minute: "2-digit" });
 };
 
 type SessionDetailPageProps = {
@@ -170,6 +170,8 @@ export const SessionDetailPage = ({
   sessionId,
 }: SessionDetailPageProps) => {
   const queryClient = useQueryClient();
+  const copy = useSessionDetailPageCopy();
+  useDocumentTitle(copy.pageTitle);
   // students & parents only watch this page — editing/importing/attendance stays tutor-only
   const isTutor = useCurrentUserRole() === "TUTOR";
 
@@ -232,7 +234,7 @@ export const SessionDetailPage = ({
   const [importing, setImporting] = useState(false);
   const [showList, setShowList] = useState(false);
   const [importingKey, setImportingKey] = useState<string | null>(null);
-  /* tutor uploads: which list is uploading right now + the hidden file inputs behind "Thêm ô nhập tệp" */
+  /* tutor uploads: which list is uploading right now + the hidden file inputs behind copy.addFileInput */
   const [uploadingType, setUploadingType] = useState<"theory" | "exercise" | null>(null);
   const theoryFileInputRef = useRef<HTMLInputElement>(null);
   const exerciseFileInputRef = useRef<HTMLInputElement>(null);
@@ -337,37 +339,49 @@ export const SessionDetailPage = ({
   const invalidateSession = () => {
     queryClient.invalidateQueries({ queryKey: ["session-detail", sessionId] });
     queryClient.invalidateQueries({ queryKey: ["class-sessions", classId] });
+    queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
   };
 
   const handleSave = async () => {
     if (!form.date || !form.startTime || !form.endTime) {
-      toast.error("Vui lòng chọn ngày và giờ buổi học");
+      toast.error(copy.pickDateTime);
       return;
     }
     const startAt = new Date(`${form.date}T${form.startTime}`);
     const endAt = new Date(`${form.date}T${form.endTime}`);
     if (endAt <= startAt) {
-      toast.error("Giờ kết thúc phải sau giờ bắt đầu");
+      toast.error(copy.endAfterStart);
+      return;
+    }
+    // Lớp ONLINE: địa điểm/link buổi học phải là URL http(s) (BUG-B). Lớp OFFLINE là địa chỉ tự do.
+    const loc = form.location.trim();
+    if (
+      session?.class.format === "ONLINE" &&
+      loc &&
+      !/^https?:\/\/\S+$/i.test(loc)
+    ) {
+      toast.error(copy.locationLinkInvalid);
       return;
     }
     setSaving(true);
     try {
       await axiosInstance.put(`/sessions/${sessionId}`, {
-        title: form.title.trim() || undefined,
-        description: form.description.trim() || undefined,
-        note: form.note.trim() || undefined,
+        // Schema BE nhận string (không nhận null): chuỗi rỗng để xoá nội dung cũ.
+        title: form.title.trim(),
+        description: form.description.trim(),
+        note: form.note.trim(),
         lessonId: form.lessonId || null,
         startAt: startAt.toISOString(),
         endAt: endAt.toISOString(),
         // chỉ gửi khi buổi đổi khác địa điểm hiện tại (giữ mặc định theo lớp nếu không đổi)
         ...(form.location.trim() !== (session?.location ?? session?.class.location ?? "").trim()
-          ? { location: form.location.trim() || null }
+          ? { location: form.location.trim() }
           : {}),
       });
-      toast.success("Đã cập nhật nội dung buổi học");
+      toast.success(copy.contentSaved);
       invalidateSession();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Cập nhật buổi học thất bại"));
+      toast.error(getErrorMessage(err, copy.updateFailed));
     } finally {
       setSaving(false);
     }
@@ -386,10 +400,10 @@ export const SessionDetailPage = ({
       }
       const next = [...session[field], ...uploaded];
       await axiosInstance.put(`/sessions/${sessionId}`, { [field]: next });
-      toast.success(`Đã tải lên ${uploaded.length} tệp`);
+      toast.success(copy.uploadedFiles(uploaded.length));
       invalidateSession();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Tải tệp lên thất bại"));
+      toast.error(getErrorMessage(err, copy.uploadFailed));
     } finally {
       setUploadingType(null);
     }
@@ -402,10 +416,10 @@ export const SessionDetailPage = ({
       const field = type === "theory" ? "theoryUrls" : "exerciseUrls";
       const next = session[field].filter((f) => f.key !== key);
       await axiosInstance.put(`/sessions/${sessionId}`, { [field]: next });
-      toast.success("Đã xóa tệp");
+      toast.success(copy.fileDeleted);
       invalidateSession();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Xóa tệp thất bại"));
+      toast.error(getErrorMessage(err, copy.deleteFileFailed));
     } finally {
       setDeletingKey(null);
     }
@@ -416,7 +430,7 @@ export const SessionDetailPage = ({
     if (!session) return;
     const lessonId = form.lessonId || session.lessonId;
     if (!lessonId) {
-      toast.error("Buổi học chưa gắn bài giảng từ chương trình");
+      toast.error(copy.noCurriculumLesson);
       return;
     }
     const code = importCode.trim().toUpperCase();
@@ -453,15 +467,15 @@ export const SessionDetailPage = ({
       }
 
       if (Object.keys(payload).length === 0) {
-        toast.info("Không có tài liệu phù hợp để nhập");
+        toast.info(copy.noMatchingImport);
         return;
       }
       await axiosInstance.put(`/sessions/${sessionId}`, payload);
-      toast.success("Đã nhập tài liệu từ chương trình bài giảng");
+      toast.success(copy.importedFromCurriculum);
       setImportCode("");
       invalidateSession();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Nhập tài liệu thất bại"));
+      toast.error(getErrorMessage(err, copy.importFailed));
     } finally {
       setImporting(false);
     }
@@ -472,7 +486,7 @@ export const SessionDetailPage = ({
     if (!session) return;
     const field = item.type === "theory" ? "theoryUrls" : "exerciseUrls";
     if (session[field].some((f) => f.key === item.key)) {
-      toast.info("Tài liệu đã có trong buổi học");
+      toast.info(copy.materialExists);
       return;
     }
     setImportingKey(item.key);
@@ -480,13 +494,13 @@ export const SessionDetailPage = ({
       const next = [...session[field], item.file];
       await axiosInstance.put(`/sessions/${sessionId}`, { [field]: next });
       toast.success(
-        item.type === "theory" ? "Đã thêm bài giảng" : "Đã thêm bài tập",
+        item.type === "theory" ? copy.addedTheory : copy.addedExercise,
       );
       setImportCode("");
       setShowList(false);
       invalidateSession();
     } catch (err) {
-      toast.error(getErrorMessage(err, "Nhập tài liệu thất bại"));
+      toast.error(getErrorMessage(err, copy.importFailed));
     } finally {
       setImportingKey(null);
     }
@@ -520,11 +534,11 @@ export const SessionDetailPage = ({
       {
         onSuccess: () => {
           setCommitted((c) => ({ ...c, [studentId]: true }));
-          toast.success("Đã lưu điểm danh");
+          toast.success(copy.attendanceSaved);
         },
         onError: (err) => {
           setPresent((p) => ({ ...p, [studentId]: !isPresentNow }));
-          toast.error(getErrorMessage(err, "Điểm danh thất bại"));
+          toast.error(getErrorMessage(err, copy.attendanceFailed));
         },
         onSettled: () => setSavingAttendanceId(null),
       },
@@ -537,12 +551,12 @@ export const SessionDetailPage = ({
       { id: sessionId, status: "COMPLETED" },
       {
         onSuccess: () => {
-          toast.success("Đã kết thúc buổi học");
+          toast.success(copy.sessionEnded);
           setConfirmEndOpen(false);
           invalidateSession();
         },
         onError: (err) =>
-          toast.error(getErrorMessage(err, "Kết thúc buổi học thất bại")),
+          toast.error(getErrorMessage(err, copy.endSessionFailed)),
       },
     );
   };
@@ -561,13 +575,13 @@ export const SessionDetailPage = ({
       <div className="flex flex-col items-center justify-center py-32 text-center">
         <XCircle className="size-10 text-red-500" />
         <p className="mt-3 text-sm font-medium text-muted-foreground">
-          {getErrorMessage(error) || "Không thể tải thông tin buổi học"}
+          {getErrorMessage(error) || copy.loadFallback}
         </p>
         <Link
           href={`/classes/${classId}`}
           className="mt-4 text-sm font-medium text-primary transition-opacity hover:opacity-75"
         >
-          Quay lại lớp học
+          {copy.backToClass}
         </Link>
       </div>
     );
@@ -582,7 +596,7 @@ export const SessionDetailPage = ({
   const attendanceColumns: DataTableColumn<AttendanceRecord>[] = [
     {
       key: "name",
-      header: "Tên học sinh",
+      header: copy.colName,
       cellClassName: "px-5",
       render: (student, idx) => {
         const name = currentPersonName(student.firstName, student.lastName);
@@ -603,14 +617,14 @@ export const SessionDetailPage = ({
     },
     {
       key: "code",
-      header: "Mã HS",
+      header: copy.colCode,
       headerClassName: "w-28",
       cellClassName: "text-muted-foreground",
       render: (student) => student.userCode || "—",
     },
     {
       key: "present",
-      header: "Có mặt",
+      header: copy.presentLabel,
       headerClassName: "w-24",
       render: (student) => {
         const isPresent = present[student.studentId] ?? student.present;
@@ -624,7 +638,7 @@ export const SessionDetailPage = ({
                   : "bg-muted text-muted-foreground",
               )}
             >
-              {isPresent ? "Có mặt" : "Chưa điểm danh"}
+              {isPresent ? copy.presentLabel : copy.notMarked}
             </span>
           );
         }
@@ -632,7 +646,7 @@ export const SessionDetailPage = ({
         const isCommitted = committed[student.studentId] ?? false;
         return (
           <Checkbox
-            aria-label={`Điểm danh ${name}`}
+            aria-label={`{copy.attendanceSectionTitle} ${name}`}
             checked={isPresent}
             disabled={isCommitted || savingAttendanceId === student.studentId}
             onCheckedChange={(checked) =>
@@ -647,7 +661,7 @@ export const SessionDetailPage = ({
       ? [
           {
             key: "note",
-            header: "Ghi chú",
+            header: copy.noteLabel,
             cellClassName: "text-muted-foreground",
             render: (student) => {
               const isPresent = present[student.studentId] ?? student.present;
@@ -663,7 +677,7 @@ export const SessionDetailPage = ({
                       [student.studentId]: e.target.value,
                     }))
                   }
-                  placeholder="Ghi chú..."
+                  placeholder={copy.notePlaceholder}
                   disabled={isCompleted || isCommitted}
                   className="h-7 w-full max-w-xs rounded px-2 text-xs"
                 />
@@ -673,7 +687,7 @@ export const SessionDetailPage = ({
           {
             key: "commit",
             align: "center" as const,
-            header: "Xác nhận",
+            header: copy.colConfirm,
             headerClassName: "w-20",
             render: (student) => {
               const name = currentPersonName(student.firstName, student.lastName);
@@ -687,8 +701,8 @@ export const SessionDetailPage = ({
                   disabled={isSaving}
                   aria-label={
                     isCommitted
-                      ? `Bỏ xác nhận điểm danh ${name}`
-                      : `Xác nhận điểm danh ${name}`
+                      ? copy.unconfirmAttendanceAria(name)
+                      : copy.confirmAttendanceAria(name)
                   }
                   onClick={() => handleConfirmAttendance(student.studentId)}
                   className={cn(
@@ -724,15 +738,15 @@ export const SessionDetailPage = ({
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-medium">
               <span className="size-1.5 rounded-full bg-emerald-300" />
-              {STATUS_BADGE[session.status].label}
+              {copy.status[session.status]}
             </span>
             <span className="rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-medium">
-              Buổi {String(session.sessionNumber).padStart(2, "0")}
+              {copy.sessionLabel} {String(session.sessionNumber).padStart(2, "0")}
             </span>
           </div>
 
           <h1 className="mt-3 text-2xl font-bold text-white">
-            {form.title || `Buổi ${session.sessionNumber}`}
+            {form.title || copy.sessionTitleFallback(session.sessionNumber)}
           </h1>
 
           <div className="mt-5 flex items-center gap-3">
@@ -741,7 +755,7 @@ export const SessionDetailPage = ({
             </div>
             <div>
               <p className="text-[11px] font-medium uppercase tracking-wide text-white/70">
-                Lớp học
+                {copy.classLabel}
               </p>
               <p className="text-sm font-semibold">{session.class.name}</p>
             </div>
@@ -749,27 +763,27 @@ export const SessionDetailPage = ({
 
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl bg-white/10 px-4 py-3">
-              <p className="text-[11px] text-white/70">Ngày học</p>
+              <p className="text-[11px] text-white/70">{copy.dateLabel}</p>
               <p className="mt-1 text-sm font-semibold">
                 {fmtDate(session.startAt)}
               </p>
             </div>
             <div className="rounded-xl bg-white/10 px-4 py-3">
-              <p className="text-[11px] text-white/70">Thời gian</p>
+              <p className="text-[11px] text-white/70">{copy.timeLabel}</p>
               <p className="mt-1 text-sm font-semibold">
                 {fmtTime(session.startAt)} – {fmtTime(session.endAt)}
               </p>
             </div>
             <div className="rounded-xl bg-white/10 px-4 py-3">
-              <p className="text-[11px] text-white/70">Địa điểm</p>
+              <p className="text-[11px] text-white/70">{copy.locationLabel}</p>
               <p className="mt-1 text-sm font-semibold">
                 {session.location || "—"}
               </p>
             </div>
             <div className="rounded-xl bg-white/10 px-4 py-3">
-              <p className="text-[11px] text-white/70">Trạng thái</p>
+              <p className="text-[11px] text-white/70">{copy.statusLabel}</p>
               <p className="mt-1 text-sm font-semibold">
-                {STATUS_BADGE[session.status].label}
+                {copy.status[session.status]}
               </p>
             </div>
           </div>
@@ -784,7 +798,7 @@ export const SessionDetailPage = ({
               href="/classes"
               className="transition-colors hover:text-foreground"
             >
-              Quản lý lớp học
+              {copy.manageClasses}
             </Link>
             <ChevronRight className="size-3.5" />
             <Link
@@ -795,7 +809,7 @@ export const SessionDetailPage = ({
             </Link>
             <ChevronRight className="size-3.5" />
             <span className="font-medium text-foreground">
-              Buổi {session.sessionNumber}
+              {copy.sessionLabel} {session.sessionNumber}
             </span>
           </nav>
 
@@ -828,7 +842,7 @@ export const SessionDetailPage = ({
                   STATUS_BADGE[session.status].className,
                 )}
               >
-                {STATUS_BADGE[session.status].label}
+                {copy.status[session.status]}
               </span>
               {session.status !== "COMPLETED" &&
                 session.status !== "CANCELLED" && (
@@ -837,7 +851,7 @@ export const SessionDetailPage = ({
                     className="shrink-0 px-6!"
                     onClick={() => setConfirmEndOpen(true)}
                   >
-                    Kết thúc buổi học
+                    {copy.endSession}
                   </Button>
                 )}
             </div>
@@ -852,9 +866,9 @@ export const SessionDetailPage = ({
         loading={endingSession}
         variant="default"
         icon={CheckCircle2}
-        title="Xác nhận kết thúc buổi học"
-        description="Sau khi kết thúc, buổi học sẽ chuyển sang trạng thái Kết thúc và không thể chỉnh sửa nội dung, học liệu hay điểm danh nữa. Bạn có chắc chắn muốn tiếp tục?"
-        confirmLabel="Kết thúc buổi học"
+        title={copy.endConfirmTitle}
+        description={copy.endConfirmDesc}
+        confirmLabel={copy.endSession}
       />
 
       {/* Lesson Content */}
@@ -862,14 +876,14 @@ export const SessionDetailPage = ({
         <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
           <div className="flex items-center gap-2 font-semibold">
             <BookOpen className="size-4 text-primary" />
-            Nội dung bài học
+            {copy.lessonContent}
           </div>
         </div>
         <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
           <div className="space-y-4">
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-muted-foreground">
-                Chương/Phần
+                {copy.chapterLabel}
               </label>
               <Select
                 options={chapterOptions}
@@ -883,15 +897,15 @@ export const SessionDetailPage = ({
                 }}
                 placeholder={
                   curriculumId
-                    ? "Chọn chương..."
-                    : "Lớp chưa gắn chương trình học"
+                    ? copy.chooseChapter
+                    : copy.noCurriculum
                 }
                 disabled={isCompleted || !isTutor}
               />
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-muted-foreground">
-                Bài giảng (từ chương trình)
+                {copy.lessonLabel}
               </label>
               <Select
                 options={lessonOptions}
@@ -903,8 +917,8 @@ export const SessionDetailPage = ({
                 }}
                 placeholder={
                   lessonOptions.length > 0
-                    ? "Chọn bài giảng..."
-                    : "Chưa có bài giảng"
+                    ? copy.chooseLesson
+                    : copy.noLessons
                 }
                 disabled={isCompleted || !isTutor}
               />
@@ -913,7 +927,7 @@ export const SessionDetailPage = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-muted-foreground">
-                    Ngày học
+                    {copy.dateLabel}
                   </label>
                   <DatePicker
                     value={form.date}
@@ -923,7 +937,7 @@ export const SessionDetailPage = ({
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-muted-foreground">
-                    Giờ bắt đầu
+                    {copy.startTime}
                   </label>
                   <TimePicker
                     value={form.startTime}
@@ -935,7 +949,7 @@ export const SessionDetailPage = ({
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-muted-foreground">
-                    Giờ kết thúc
+                    {copy.endTime}
                   </label>
                   <TimePicker
                     value={form.endTime}
@@ -952,7 +966,7 @@ export const SessionDetailPage = ({
           <div className="flex flex-col gap-4">
             <div className="flex flex-1 flex-col space-y-1.5">
               <label className="text-xs font-medium text-muted-foreground">
-                Mô tả tóm tắt
+                {copy.summaryLabel}
               </label>
               <textarea
                 value={form.description}
@@ -960,7 +974,7 @@ export const SessionDetailPage = ({
                   setForm((p) => ({ ...p, description: e.target.value }))
                 }
                 rows={3}
-                placeholder="Nội dung buổi học..."
+                placeholder={copy.descPlaceholder}
                 disabled={isCompleted || !isTutor}
                 className="min-h-24 w-full flex-1 resize-none rounded-md border bg-surface-container-lowest px-3 py-2.5 text-sm leading-relaxed outline-none transition-colors focus:border-primary disabled:cursor-not-allowed disabled:opacity-50"
               />
@@ -968,14 +982,14 @@ export const SessionDetailPage = ({
             {isTutor && (
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">
-                  Địa điểm / Link học
+                  {copy.locationLinkLabel}
                 </label>
                 <Input
                   value={form.location}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, location: e.target.value }))
                   }
-                  placeholder="Link Zoom/Meet hoặc địa chỉ lớp học..."
+                  placeholder={copy.locationPlaceholder}
                   disabled={isCompleted}
                   className="h-10 text-sm"
                 />
@@ -991,14 +1005,14 @@ export const SessionDetailPage = ({
             {isTutor && (
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">
-                  Ghi chú
+                  {copy.noteLabel}
                 </label>
                 <Input
                   value={form.note}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, note: e.target.value }))
                   }
-                  placeholder="Ghi chú nội bộ..."
+                  placeholder={copy.notePlaceholderInternal}
                   className="h-10 text-sm"
                 />
               </div>
@@ -1008,7 +1022,7 @@ export const SessionDetailPage = ({
         {isTutor && (
           <div className="flex items-center justify-between gap-3 border-t px-5 py-3">
             <p className="text-xs text-muted-foreground">
-              Lưu để cập nhật ngày giờ, bài giảng, mô tả và ghi chú của buổi học.
+              {copy.saveHint}
             </p>
             <Button
               size="md"
@@ -1017,7 +1031,7 @@ export const SessionDetailPage = ({
               disabled={saving || isCompleted}
             >
               <Save className="size-3.5" />
-              Lưu nội dung
+              {copy.saveContent}
             </Button>
           </div>
         )}
@@ -1028,7 +1042,7 @@ export const SessionDetailPage = ({
         <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
           <div className="flex items-center gap-2 font-semibold">
             <GraduationCap className="size-4 text-primary" />
-            Học liệu &amp; Bài tập
+            {copy.materialsTitle}
           </div>
         </div>
         <div className="space-y-4 p-5">
@@ -1037,7 +1051,7 @@ export const SessionDetailPage = ({
             <div className="rounded-lg border border-dashed bg-muted/20 p-4">
               <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Download className="size-3.5" />
-                Nhập tự động từ chương trình bài giảng
+                {copy.importFromCurriculum}
               </p>
               <div className="flex gap-2">
                 <div className="relative flex-1">
@@ -1049,7 +1063,7 @@ export const SessionDetailPage = ({
                     }}
                     onFocus={() => setShowList(true)}
                     onBlur={() => setTimeout(() => setShowList(false), 150)}
-                    placeholder="Nhập tên hoặc mã bài giảng / bài tập để tìm..."
+                    placeholder={copy.searchMaterialPlaceholder}
                     disabled={isCompleted}
                     className="h-10 w-full text-sm"
                   />
@@ -1058,7 +1072,7 @@ export const SessionDetailPage = ({
                     <div className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-md border bg-card shadow-lg">
                       {materialMatches.length === 0 ? (
                         <p className="px-3 py-3 text-sm text-muted-foreground">
-                          Không tìm thấy tài liệu phù hợp
+                          {copy.noMatchingMaterial}
                         </p>
                       ) : (
                         <ul className="max-h-72 overflow-y-auto py-1">
@@ -1083,8 +1097,8 @@ export const SessionDetailPage = ({
                                     )}
                                   >
                                     {m.type === "theory"
-                                      ? "Bài giảng"
-                                      : "Bài tập"}
+                                      ? copy.theoryBadge
+                                      : copy.exerciseBadge}
                                   </span>
                                   <span className="min-w-0 flex-1">
                                     <span className="block truncate text-sm font-medium">
@@ -1116,15 +1130,15 @@ export const SessionDetailPage = ({
                   disabled={isCompleted || importing}
                 >
                   <Import className="size-3.5" />
-                  Nhập cả bài
+                  {copy.importAll}
                 </Button>
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">
-                Gõ <span className="font-semibold text-primary">tên</span> hoặc{" "}
-                <span className="font-semibold text-primary">mã</span> tài liệu
-                để tìm và chọn từng tệp, hoặc nhấn{" "}
-                <span className="font-semibold text-primary">Nhập cả bài</span>{" "}
-                để lấy toàn bộ tài liệu của bài giảng đang chọn.
+                {copy.hintBefore} <span className="font-semibold text-primary">{copy.hintName}</span> {copy.hintOr}{" "}
+                <span className="font-semibold text-primary">{copy.hintCode}</span> {copy.hintFiles}{" "}
+                {copy.hintMid}{" "}
+                <span className="font-semibold text-primary">{copy.importAll}</span>{" "}
+                {copy.hintTail}
               </p>
             </div>
           )}
@@ -1135,13 +1149,13 @@ export const SessionDetailPage = ({
             <div className="rounded-lg border bg-background">
               <div className="flex items-center gap-2 border-b px-4 py-3">
                 <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
-                  Bài giảng
+                  {copy.theoryBadge}
                 </span>
-                <p className="text-sm font-medium">Tài liệu bài giảng</p>
+                <p className="text-sm font-medium">{copy.theoryFilesTitle}</p>
               </div>
               {session.theoryUrls.length === 0 ? (
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-                  Chưa có tài liệu bài giảng
+                  {copy.noTheoryFiles}
                 </p>
               ) : (
                 <div className="divide-y px-4">
@@ -1177,7 +1191,7 @@ export const SessionDetailPage = ({
                     className="h-auto w-full gap-1.5 border-dashed py-2 text-sm text-muted-foreground hover:border-primary hover:text-primary"
                   >
                     <Plus className="size-3.5" />
-                    Thêm ô nhập tệp
+                    {copy.addFileInput}
                   </Button>
                 </div>
               )}
@@ -1187,17 +1201,17 @@ export const SessionDetailPage = ({
             <div className="rounded-lg border bg-background">
               <div className="flex items-center gap-2 border-b px-4 py-3">
                 <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
-                  Bài tập
+                  {copy.exerciseBadge}
                 </span>
                 <p className="truncate text-sm font-medium">
-                  {session.title || "Bài tập buổi học"}
+                  {session.title || copy.exerciseDefaultTitle}
                 </p>
               </div>
               <div className="space-y-3 px-4 py-3">
                 <div className="flex items-center gap-1.5 text-xs">
                   <Calendar className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="text-muted-foreground">
-                    Hạn nộp:{" "}
+                    {copy.dueLabel}{" "}
                     <span className="font-semibold text-rose-500">
                       {fmtDate(session.endAt)}, {fmtTime(session.endAt)}
                     </span>
@@ -1206,7 +1220,7 @@ export const SessionDetailPage = ({
 
                 {session.exerciseUrls.length === 0 ? (
                   <p className="py-3 text-center text-sm text-muted-foreground">
-                    Chưa có tài liệu bài tập
+                    {copy.noExerciseFiles}
                   </p>
                 ) : (
                   <div className="divide-y border-t">
@@ -1243,7 +1257,7 @@ export const SessionDetailPage = ({
                       className="h-auto w-full gap-1.5 border-dashed py-2 text-sm text-muted-foreground hover:border-primary hover:text-primary"
                     >
                       <Plus className="size-3.5" />
-                      Thêm ô nhập tệp
+                      {copy.addFileInput}
                     </Button>
                   </>
                 )}
@@ -1261,7 +1275,7 @@ export const SessionDetailPage = ({
                         href={`/classes/${classId}/sessions/${sessionId}/submissions`}
                       >
                         <Eye className="size-3.5" />
-                        Xem chi tiết bài nộp
+                        {copy.viewSubmissions}
                       </Link>
                     </Button>
                   ) : (
@@ -1269,11 +1283,11 @@ export const SessionDetailPage = ({
                       type="button"
                       variant="ghost"
                       disabled
-                      title="Kết thúc buổi học để xem bài nộp"
+                      title={copy.endToViewSubmissions}
                       className="h-auto w-full gap-1.5 py-1 text-sm font-medium"
                     >
                       <Eye className="size-3.5" />
-                      Xem chi tiết bài nộp
+                      {copy.viewSubmissions}
                     </Button>
                   )}
                 </div>
@@ -1288,10 +1302,10 @@ export const SessionDetailPage = ({
         <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
           <div className="flex items-center gap-2 font-semibold">
             <Users className="size-4 text-primary" />
-            Điểm danh
+            {copy.attendanceSectionTitle}
           </div>
           <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
-            {presentCount}/{attendanceRecords.length} có mặt
+            {presentCount}/{attendanceRecords.length} {copy.presentSuffix}
           </span>
         </div>
 
@@ -1302,7 +1316,7 @@ export const SessionDetailPage = ({
           isLoading={attendanceQuery.isLoading}
           isError={attendanceQuery.isError}
           errorMessage={getErrorMessage(attendanceQuery.error)}
-          emptyMessage="Lớp chưa có học sinh"
+          emptyMessage={copy.emptyRoster}
         />
       </div>
     </div>

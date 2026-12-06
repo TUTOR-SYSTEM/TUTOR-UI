@@ -21,11 +21,14 @@ import {
 import { HoverCard } from "radix-ui";
 
 import { cn } from "@/lib/utils";
-import { useSessionActions, SESSIONS_QUERY_KEY } from "@/lib/services/session.service";
+import { useSessionActions, useAllSessions, SESSIONS_QUERY_KEY } from "@/lib/services/session.service";
 import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
 import { useScheduleCopy } from "@/hooks/useScheduleCopy.hook";
 import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
+import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
+import { useSessionStatusMeta } from "@/hooks/useSessionStatusMeta.hook";
+import { currentLocaleTag } from "@/lib/i18n/locale-tag";
 import UsageGuides, { type UsageGuideStep } from "@/components/ui/usage-guide.ui";
 import { ScheduleFormDialog, DeleteScheduleDialog } from "@/components/schedule";
 import type { StudentSessionListItem, SessionStatus, ViewMode } from "@/types";
@@ -49,12 +52,12 @@ const END_HOUR = 22;
 const HOUR_HEIGHT = 64;
 
 /* ─── Status config ─── */
-const STATUS_CONFIG: Record<SessionStatus, { label: string; color: string; bg: string; icon: typeof CheckCircle2 }> = {
-  SCHEDULED: { label: "Đã lên lịch", color: "#2563EB", bg: "#DBEAFE", icon: CalendarDays },
-  ONGOING: { label: "Đang diễn ra", color: "#059669", bg: "#D1FAE5", icon: AlertCircle },
-  COMPLETED: { label: "Hoàn thành", color: "#0B7A6D", bg: "#E4F6EF", icon: CheckCircle2 },
-  CANCELLED: { label: "Đã hủy", color: "#DC2626", bg: "#FEE2E2", icon: XCircle },
-  POSTPONED: { label: "Tạm hoãn", color: "#D97706", bg: "#FEF3C7", icon: PauseCircle },
+const STATUS_CONFIG: Record<SessionStatus, { color: string; bg: string; icon: typeof CheckCircle2 }> = {
+  SCHEDULED: { color: "#2563EB", bg: "#DBEAFE", icon: CalendarDays },
+  ONGOING: { color: "#059669", bg: "#D1FAE5", icon: AlertCircle },
+  COMPLETED: { color: "#0B7A6D", bg: "#E4F6EF", icon: CheckCircle2 },
+  CANCELLED: { color: "#DC2626", bg: "#FEE2E2", icon: XCircle },
+  POSTPONED: { color: "#D97706", bg: "#FEF3C7", icon: PauseCircle },
 };
 
 /* ─── Helpers ─── */
@@ -135,25 +138,33 @@ function getWeekDays(weekStart: Date): Date[] {
 function formatWeekRange(weekStart: Date): string {
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekEnd.getDate() + 6);
-  const startMonth = weekStart.getMonth() + 1;
-  const endMonth = weekEnd.getMonth() + 1;
-  const year = weekStart.getFullYear();
-  if (startMonth === endMonth) {
-    return `Tuần ${weekStart.getDate()} – ${weekEnd.getDate()}, Tháng ${startMonth}, ${year}`;
-  }
-  return `Tuần ${weekStart.getDate()}/${startMonth} – ${weekEnd.getDate()}/${endMonth}, ${year}`;
+  const tag = currentLocaleTag();
+  const start = new Intl.DateTimeFormat(tag, {
+    day: "numeric",
+    month: "short",
+  }).format(weekStart);
+  const end = new Intl.DateTimeFormat(tag, {
+    day: "numeric",
+    month: "short",
+  }).format(weekEnd);
+  return `${start} – ${end}, ${weekStart.getFullYear()}`;
 }
 
 function formatDayLabel(date: Date): string {
-  const dayNames = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
-  const month = date.getMonth() + 1;
-  return `${dayNames[date.getDay()]}, Tháng ${month}, ${date.getDate()}`;
+  return new Intl.DateTimeFormat(currentLocaleTag(), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(date);
 }
 
-function uniqueClassKeys(sessions: StudentSessionListItem[]): string[] {
+function uniqueClassKeys(
+  sessions: StudentSessionListItem[],
+  unknownLabel: string,
+): string[] {
   const seen = new Set<string>();
   for (const s of sessions) {
-    seen.add(s.class?.name ?? "Unknown");
+    seen.add(s.class?.name ?? unknownLabel);
   }
   return Array.from(seen);
 }
@@ -170,6 +181,7 @@ function sessionsToDateMap(
   sessions: StudentSessionListItem[],
   year: number,
   month: number,
+  unknownLabel: string,
 ): Record<string, CalendarSessionItem[]> {
   const record: Record<string, CalendarSessionItem[]> = {};
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -184,7 +196,7 @@ function sessionsToDateMap(
     record[key].push({
       time: formatTimeFromISO(sess.startAt),
       endTime: formatTimeFromISO(sess.endAt),
-      classCode: sess.class?.name ?? "Unknown",
+      classCode: sess.class?.name ?? unknownLabel,
       session: sess,
     });
   }
@@ -214,10 +226,13 @@ function SessionPopover({
   const s = session.session;
   const cls = s.class;
   const statusCfg = STATUS_CONFIG[s.status];
+  const { sessionMeta } = useSessionStatusMeta();
+  const statusLabel = sessionMeta[s.status].label;
   const StatusIcon = statusCfg.icon;
   const startDate = new Date(s.startAt);
-  const dayNames = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
-  const dayLabel = dayNames[startDate.getDay()];
+  const dayLabel = new Intl.DateTimeFormat(currentLocaleTag(), {
+    weekday: "long",
+  }).format(startDate);
 
   return (
     <HoverCard.Root openDelay={200} closeDelay={100}>
@@ -245,7 +260,7 @@ function SessionPopover({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-base font-bold text-foreground leading-tight">
-                  {cls?.name ?? "Unknown"}
+                  {cls?.name ?? copy.unknownClass}
                 </p>
                 {cls?.code && (
                   <span
@@ -271,10 +286,10 @@ function SessionPopover({
               </div>
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Trạng thái
+                  {copy.popover.statusLabel}
                 </p>
                 <p className="text-sm font-semibold" style={{ color: statusCfg.color }}>
-                  {statusCfg.label}
+                  {statusLabel}
                 </p>
               </div>
             </div>
@@ -286,7 +301,7 @@ function SessionPopover({
               </div>
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Thời gian
+                  {copy.popover.timeLabel}
                 </p>
                 <p className="text-sm font-semibold text-foreground">
                   {dayLabel}, {formatTimeRange(s.startAt, s.endAt)}
@@ -302,10 +317,10 @@ function SessionPopover({
                 </div>
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Buổi học
+                    {copy.popover.sessionLabel}
                   </p>
                   <p className="text-sm font-semibold text-foreground">
-                    {s.title || `Buổi ${s.sessionNumber}`}
+                    {s.title || copy.sessionFallback(s.sessionNumber)}
                   </p>
                 </div>
               </div>
@@ -319,7 +334,7 @@ function SessionPopover({
                 </div>
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Địa điểm
+                    {copy.popover.locationLabel}
                   </p>
                   <p className="text-sm font-semibold text-foreground">{s.location}</p>
                 </div>
@@ -334,7 +349,7 @@ function SessionPopover({
                 </div>
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Môn
+                    {copy.popover.subjectLabel}
                   </p>
                   <p className="text-sm font-semibold text-foreground">{cls.subject}</p>
                 </div>
@@ -345,7 +360,11 @@ function SessionPopover({
           {/* Footer */}
           <div className="flex items-center justify-between border-t border-border bg-muted/20 px-5 py-3">
             <p className="text-xs text-muted-foreground">
-              {s.description ? s.description.slice(0, 50) : `Buổi ${s.sessionNumber ?? ""}`}
+              {s.description
+                ? s.description.slice(0, 50)
+                : s.sessionNumber
+                  ? copy.sessionFallback(s.sessionNumber)
+                  : ""}
             </p>
             <div className="flex items-center gap-1">
               {onEdit && (
@@ -397,6 +416,9 @@ export default function SchedulePage() {
   const [weekStart, setWeekStart] = useState(() => getWeekStart(now));
   const [selectedDay, setSelectedDay] = useState(now);
 
+  /* Thêm/sửa/xóa lịch lặp chỉ TUTOR (ADMIN, STUDENT, PARENT chỉ xem). */
+  const canManage = useCurrentUserRole() === "TUTOR";
+
   /* ── Dialog state ── */
   const [formOpen, setFormOpen] = useState(false);
   const [editingSession, setEditingSession] = useState<StudentSessionListItem | null>(null);
@@ -405,25 +427,23 @@ export default function SchedulePage() {
   const timeGridRef = useRef<HTMLDivElement>(null);
 
   /* ── Fetch sessions ── */
-  const { data: sessionsData, isLoading, isError } = useSessionActions({
-    list: { limit: 100 },
-  }).list;
+  const { data: sessionsData, isLoading, isError } = useAllSessions();
 
   const allSessions = useMemo(() => sessionsData?.sessions ?? [], [sessionsData]);
 
   /* ── Month data ── */
   const sessionsByDate = useMemo(
-    () => sessionsToDateMap(allSessions, viewYear, viewMonth),
-    [allSessions, viewYear, viewMonth],
+    () => sessionsToDateMap(allSessions, viewYear, viewMonth, copy.unknownClass),
+    [allSessions, viewYear, viewMonth, copy.unknownClass],
   );
 
   const legendItems = useMemo(
     () =>
-      uniqueClassKeys(allSessions).map((key, i) => ({
+      uniqueClassKeys(allSessions, copy.unknownClass).map((key, i) => ({
         label: key,
         dot: SUBJECT_COLORS[i % SUBJECT_COLORS.length].text,
       })),
-    [allSessions],
+    [allSessions, copy.unknownClass],
   );
 
   const rows = useMemo(() => calendarRows(viewYear, viewMonth), [viewYear, viewMonth]);
@@ -443,7 +463,7 @@ export default function SchedulePage() {
         map[key] = daySessions.map((s) => ({
           time: formatTimeFromISO(s.startAt),
           endTime: formatTimeFromISO(s.endAt),
-          classCode: s.class?.name ?? "Unknown",
+          classCode: s.class?.name ?? copy.unknownClass,
           session: s,
         }));
       } else {
@@ -453,14 +473,14 @@ export default function SchedulePage() {
           .map((s) => ({
             time: formatTimeFromISO(s.startAt),
             endTime: formatTimeFromISO(s.endAt),
-            classCode: s.class?.name ?? "Unknown",
+            classCode: s.class?.name ?? copy.unknownClass,
             session: s,
           }));
       }
       map[key]?.sort((a, b) => a.time.localeCompare(b.time));
     }
     return map;
-  }, [weekDays, allSessions, search]);
+  }, [weekDays, allSessions, search, copy.unknownClass]);
 
   /* ── Day data ── */
   const daySessions = useMemo(() => {
@@ -472,7 +492,7 @@ export default function SchedulePage() {
       return daySessionList.map((s) => ({
         time: formatTimeFromISO(s.startAt),
         endTime: formatTimeFromISO(s.endAt),
-        classCode: s.class?.name ?? "Unknown",
+        classCode: s.class?.name ?? copy.unknownClass,
         session: s,
       }));
     }
@@ -482,10 +502,10 @@ export default function SchedulePage() {
       .map((s) => ({
         time: formatTimeFromISO(s.startAt),
         endTime: formatTimeFromISO(s.endAt),
-        classCode: s.class?.name ?? "Unknown",
+        classCode: s.class?.name ?? copy.unknownClass,
         session: s,
       }));
-  }, [selectedDay, allSessions, search]);
+  }, [selectedDay, allSessions, search, copy.unknownClass]);
 
   /* ── Navigation ── */
   const prevMonth = () => {
@@ -597,15 +617,17 @@ export default function SchedulePage() {
       {/* ── Header ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex w-full items-center justify-between gap-3">
-          <Button
-            type="button"
-            size="lg"
-            onClick={handleCreate}
-            className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
-          >
-            <Plus className="size-4" />
-            {copy.addButton}
-          </Button>
+          {canManage && (
+            <Button
+              type="button"
+              size="lg"
+              onClick={handleCreate}
+              className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-90 transition-opacity"
+            >
+              <Plus className="size-4" />
+              {copy.addButton}
+            </Button>
+          )}
           <div className="flex items-center gap-2">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
@@ -748,8 +770,8 @@ export default function SchedulePage() {
                                       session={s}
                                       style={st}
                                       copy={copy}
-                                      onEdit={handleEdit}
-                                      onDelete={handleDelete}
+                                      onEdit={canManage ? handleEdit : undefined}
+                                      onDelete={canManage ? handleDelete : undefined}
                                     >
                                       <div
                                         className="cursor-pointer rounded-lg px-1.5 py-0.5 text-xs font-semibold leading-tight transition-all hover:scale-[1.02] hover:shadow-md"
@@ -839,15 +861,20 @@ export default function SchedulePage() {
                         const style = getSubjectStyle(i);
                         const startMin = (() => { const [h, m] = s.time.split(":").map(Number); return h * 60 + m; })();
                         const endMin = (() => { const [h, m] = s.endTime.split(":").map(Number); return h * 60 + m; })();
-                        const top = ((startMin - START_HOUR * 60) / 60) * HOUR_HEIGHT;
-                        const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 24);
+                        const gridStartMin = START_HOUR * 60;
+                        const gridEndMin = (END_HOUR + 1) * 60;
+                        const visStart = Math.min(Math.max(startMin, gridStartMin), gridEndMin);
+                        const visEnd = Math.min(Math.max(endMin, visStart), gridEndMin);
+                        const maxTop = (END_HOUR - START_HOUR + 1) * HOUR_HEIGHT - 24;
+                        const top = Math.min(((visStart - gridStartMin) / 60) * HOUR_HEIGHT, maxTop);
+                        const height = Math.max(((visEnd - visStart) / 60) * HOUR_HEIGHT, 24);
                         return (
                           <div
                             key={s.session.id}
                             className="absolute left-0.5 right-0.5 z-10 overflow-hidden rounded-lg border-l-[3px] transition-shadow hover:shadow-md"
                             style={{ top: `${top}px`, height: `${height}px`, backgroundColor: style.bg, borderLeftColor: style.text }}
                           >
-                            <SessionPopover session={s} style={style} copy={copy} onEdit={handleEdit} onDelete={handleDelete}>
+                            <SessionPopover session={s} style={style} copy={copy} onEdit={canManage ? handleEdit : undefined} onDelete={canManage ? handleDelete : undefined}>
                               <div className="flex h-full cursor-pointer flex-col justify-center px-2 py-1">
                                 <span className="text-[11px] font-bold leading-tight" style={{ color: style.text }}>{s.time}</span>
                                 <span className="truncate text-[10px] font-medium leading-tight opacity-80" style={{ color: style.text }}>{s.classCode}</span>
@@ -873,7 +900,9 @@ export default function SchedulePage() {
                 <div>
                   <p className="text-sm font-bold text-foreground">{formatDayLabel(selectedDay)}</p>
                   <p className="text-xs text-muted-foreground">
-                    {daySessions.length > 0 ? `${daySessions.length} buổi học` : copy.calendar.noSessions}
+                    {daySessions.length > 0
+                      ? copy.daySessionCount(daySessions.length)
+                      : copy.calendar.noSessions}
                   </p>
                 </div>
               </div>
@@ -912,15 +941,20 @@ export default function SchedulePage() {
                     const style = getSubjectStyle(i);
                     const startMin = (() => { const [h, m] = s.time.split(":").map(Number); return h * 60 + m; })();
                     const endMin = (() => { const [h, m] = s.endTime.split(":").map(Number); return h * 60 + m; })();
-                    const top = ((startMin - START_HOUR * 60) / 60) * HOUR_HEIGHT;
-                    const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT, 24);
+                    const gridStartMin = START_HOUR * 60;
+                    const gridEndMin = (END_HOUR + 1) * 60;
+                    const visStart = Math.min(Math.max(startMin, gridStartMin), gridEndMin);
+                    const visEnd = Math.min(Math.max(endMin, visStart), gridEndMin);
+                    const maxTop = (END_HOUR - START_HOUR + 1) * HOUR_HEIGHT - 24;
+                    const top = Math.min(((visStart - gridStartMin) / 60) * HOUR_HEIGHT, maxTop);
+                    const height = Math.max(((visEnd - visStart) / 60) * HOUR_HEIGHT, 24);
                     return (
                       <div
                         key={s.session.id}
                         className="absolute left-1 right-1 z-10 overflow-hidden rounded-xl border-l-[4px] transition-shadow hover:shadow-lg"
                         style={{ top: `${top}px`, height: `${height}px`, backgroundColor: style.bg, borderLeftColor: style.text }}
                       >
-                        <SessionPopover session={s} style={style} copy={copy} onEdit={handleEdit} onDelete={handleDelete}>
+                        <SessionPopover session={s} style={style} copy={copy} onEdit={canManage ? handleEdit : undefined} onDelete={canManage ? handleDelete : undefined}>
                           <div className="flex h-full cursor-pointer items-center gap-3 px-3 py-2">
                             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white" style={{ backgroundColor: style.text }}>
                               {s.session.class?.name?.charAt(0) ?? "?"}

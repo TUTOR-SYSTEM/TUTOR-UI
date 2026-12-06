@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button.ui";
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
+import { useCurrentUserRoleOrNull } from "@/hooks/useCurrentUserRole";
 import { useSettingsCopy } from "@/hooks/useSettingsCopy.hook";
 import { TABS, TAB_ACCESS, type Tab } from "@/components/settings/settings-tabs";
 import { ProfilePanel } from "@/components/settings/profile-panel";
@@ -25,7 +25,7 @@ const PANELS: Record<Tab, React.ReactNode> = {
 
 /* ─── Page ─── */
 export default function SettingsPage() {
-  const role = useCurrentUserRole();
+  const role = useCurrentUserRoleOrNull();
   const copy = useSettingsCopy();
   const [activeTab, setActiveTab] = useState<Tab>("profile");
 
@@ -33,7 +33,9 @@ export default function SettingsPage() {
     () =>
       TABS.filter((tab) => {
         const allow = TAB_ACCESS[tab.id];
-        return allow === null || allow.includes(role);
+        return (
+          allow === null || (role !== null && allow.includes(role))
+        );
       }),
     [role],
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useMemo, useState } from "react";
 import {
   BookOpen,
@@ -325,7 +326,8 @@ export const ClassesPage = () => {
         key: "stt",
         header: copy.list.table.columns.stt,
         headerClassName: "w-14 pl-5 px-4",
-        cellClassName: "relative py-3.5 pl-5 pr-2 font-medium text-[#9AAEA9] dark:text-muted-foreground",
+        cellClassName:
+          "relative py-3.5 pl-5 pr-2 font-medium text-[#9AAEA9] dark:text-muted-foreground",
         render: (cls: ClassItem, idx: number) => (
           <>
             <span
@@ -419,7 +421,9 @@ export const ClassesPage = () => {
                       {g.days}
                     </span>
                     {g.time && (
-                      <span className="text-[#9AAEA9] dark:text-muted-foreground">· {g.time}</span>
+                      <span className="text-[#9AAEA9] dark:text-muted-foreground">
+                        · {g.time}
+                      </span>
                     )}
                   </span>
                 ))}
@@ -457,47 +461,57 @@ export const ClassesPage = () => {
               header: copy.list.table.columns.actions,
               headerClassName: "px-4",
               cellClassName: "px-4 py-3.5",
-              render: (cls: ClassItem) => (
-                <div className="flex items-center justify-end gap-1.5">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    title={actions.edit}
-                    onClick={() =>
-                      setEditingClass({
-                        id: cls.id,
-                        name: cls.name,
-                        subject: cls.subject,
-                        feePerSession: cls.feePerSession,
-                        description: cls.description,
-                        status: STATUS_TO_API[cls.status] || "OPEN",
-                        curriculumId: cls.curriculumId,
-                        curriculumTitle: cls.curriculumTitle,
-                        format: cls.format,
-                        location: cls.location,
-                        startTime: cls.startTime,
-                        endTime: cls.endTime,
-                      })
-                    }
-                    className="text-[#8AA09B] dark:text-muted-foreground hover:bg-[#E4F6EF] dark:hover:bg-primary-light hover:text-[#0E9F8E] hover:dark:text-[#2DD4BF]"
-                  >
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    title={actions.delete}
-                    onClick={() =>
-                      setDeletingClass({ id: cls.id, name: cls.name })
-                    }
-                    className="text-[#8AA09B] dark:text-muted-foreground hover:bg-red-50 hover:text-red-500"
-                  >
-                    <DeleteIcon />
-                  </Button>
-                </div>
-              ),
+              render: (cls: ClassItem) => {
+                const hasStudents = cls.studentCount > 0;
+                return (
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      title={actions.edit}
+                      onClick={() =>
+                        setEditingClass({
+                          id: cls.id,
+                          name: cls.name,
+                          subject: cls.subject,
+                          feePerSession: cls.feePerSession,
+                          description: cls.description,
+                          status: STATUS_TO_API[cls.status] || "OPEN",
+                          curriculumId: cls.curriculumId,
+                          curriculumTitle: cls.curriculumTitle,
+                          format: cls.format,
+                          location: cls.location,
+                          startTime: cls.startTime,
+                          endTime: cls.endTime,
+                        })
+                      }
+                      className="text-[#8AA09B] dark:text-muted-foreground hover:bg-[#E4F6EF] dark:hover:bg-primary-light hover:text-[#0E9F8E] hover:dark:text-[#2DD4BF]"
+                    >
+                      <Pencil className="size-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      // Lớp còn học sinh thì BE từ chối xoá: vẫn bấm được để hiện lý do (không khoá nút im lặng).
+                      title={
+                        hasStudents ? copy.deleteDialog.blocked : actions.delete
+                      }
+                      onClick={() => {
+                        if (hasStudents) {
+                          toast.error(copy.deleteDialog.blocked);
+                          return;
+                        }
+                        setDeletingClass({ id: cls.id, name: cls.name });
+                      }}
+                      className="text-[#8AA09B] dark:text-muted-foreground hover:bg-red-50 hover:text-red-500"
+                    >
+                      <DeleteIcon />
+                    </Button>
+                  </div>
+                );
+              },
             },
           ]
         : []),

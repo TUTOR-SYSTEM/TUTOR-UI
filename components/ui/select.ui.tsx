@@ -2,6 +2,7 @@
 
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/utils";
 
@@ -49,18 +50,40 @@ export const Select = ({
 }: SelectProps) => {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   const selectedOption = options.find((opt) => opt.value === value);
   const hasRich = options.some(isRich);
 
-  /* close on outside click */
+  /* close on outside click (the panel is portaled, so it is outside wrapperRef) */
   useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {
-      if (!wrapperRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (!wrapperRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false);
     };
     window.addEventListener("mousedown", onMouseDown);
     return () => window.removeEventListener("mousedown", onMouseDown);
   }, []);
+
+  /* The panel is portaled to <body> with fixed position so it overlays dialogs and never grows
+     a scrollable parent (e.g. a Dialog body). Re-anchor on scroll/resize while it is open. */
+  useEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setPos({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open]);
 
   /* close on Escape */
   useEffect(() => {
@@ -80,6 +103,7 @@ export const Select = ({
     >
       {/* ── Trigger — mirrors Input styling ── */}
       <button
+        ref={triggerRef}
         type="button"
         data-testid="select-button"
         disabled={disabled}
@@ -122,12 +146,14 @@ export const Select = ({
       </button>
 
       {/* ── Dropdown panel ── */}
-      {open && (
+      {open && pos && createPortal(
         <div
+          ref={panelRef}
           data-testid="select-options"
           role="listbox"
+          style={{ top: pos.top, left: pos.left, width: pos.width }}
           className={cn(
-            "absolute left-0 top-[calc(100%+4px)] z-50 w-full overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg",
+            "fixed z-[60] overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg",
             hasRich ? "max-h-[calc(5*3rem+0.5rem)]" : "max-h-[calc(5*2.25rem+0.5rem)]",
           )}
         >
@@ -172,7 +198,8 @@ export const Select = ({
               </button>
             );
           })}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

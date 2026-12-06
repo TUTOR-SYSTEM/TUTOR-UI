@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input.ui";
 import { DatePicker } from "@/components/ui/date-picker.ui";
 import { Label } from "@/components/ui/label.ui";
 import { Select } from "@/components/ui/select.ui";
-import { getErrorMessage } from "@/lib/axios";
+import { axiosInstance, getErrorMessage } from "@/lib/axios";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { useClassActions, invalidateClassRelatedQueries } from "@/lib/services/class.service";
 import { useCurriculumActions } from "@/lib/services/curriculum.service";
@@ -44,6 +44,65 @@ type Step = 1 | 2 | 3;
 
 const BRAND = "#0E9F8E";
 const BRAND_LIGHT = "#E4F6EF";
+
+/* Mã thứ trong SCHEDULE_DAYS (T2..CN) → `Date.getDay()` (0 = CN). */
+const UI_DAY_TO_JS_WEEKDAY: Record<string, number> = {
+  CN: 0,
+  T2: 1,
+  T3: 2,
+  T4: 3,
+  T5: 4,
+  T6: 5,
+  T7: 6,
+};
+
+const JS_WEEKDAY_TO_UI_DAY = Object.fromEntries(
+  Object.entries(UI_DAY_TO_JS_WEEKDAY).map(([ui, js]) => [js, ui]),
+) as Record<number, string>;
+
+/** BE nhận tối đa 50 buổi mỗi lần tạo. */
+const SESSION_BULK_LIMIT = 50;
+
+/**
+ * Sinh các buổi học từ lịch đã chọn (BUG-C): mỗi ngày trong [startDate, endDate] khớp thứ của một
+ * khung giờ thì tạo một buổi, đánh số tăng dần theo thời gian.
+ */
+function buildSessionItems({
+  slots,
+  startDate,
+  endDate,
+  classLocation,
+}: {
+  slots: ScheduleSlot[];
+  startDate: string;
+  endDate: string;
+  classLocation: string;
+}) {
+  const from = new Date(`${startDate}T00:00:00`);
+  const to = new Date(`${endDate}T00:00:00`);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return [];
+  const items: { startAt: string; endAt: string; location?: string }[] = [];
+  for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
+    const uiDay = JS_WEEKDAY_TO_UI_DAY[d.getDay()];
+    const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+      d.getDate(),
+    ).padStart(2, "0")}`;
+    for (const slot of slots) {
+      if (!slot.days.includes(uiDay) || !slot.startTime) continue;
+      const startAt = new Date(`${ymd}T${slot.startTime}:00`);
+      const minutes = parseInt(slot.duration, 10) || 0;
+      const endAt = new Date(startAt.getTime() + minutes * 60_000);
+      const location = slot.location?.trim() || classLocation;
+      items.push({
+        startAt: startAt.toISOString(),
+        endAt: endAt.toISOString(),
+        ...(location ? { location } : {}),
+      });
+    }
+  }
+  items.sort((a, b) => a.startAt.localeCompare(b.startAt));
+  return items.map((item, index) => ({ ...item, sessionNumber: index + 1 }));
+}
 
 const GRADES = [
   "Lớp 6",
@@ -87,6 +146,8 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
   const [subject, setSubject] = useState("");
   const [grade, setGrade] = useState("");
   const [teachingType, setTeachingType] = useState<"1-1" | "group">("1-1");
+  /* Sĩ số tối đa của lớp nhóm (2–10); lớp 1 kèm 1 luôn là 1. */
+  const [maxStudents, setMaxStudents] = useState("10");
   const [description, setDescription] = useState("");
   const [classFormat, setClassFormat] = useState<ScheduleFormat>("ONLINE");
   const [onlineLocation, setOnlineLocation] = useState("");
@@ -155,9 +216,25 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
   );
 
   const selectedDays = schedules.flatMap((s) => s.days);
-  // TODO: wire up real session-count/tuition calculation.
-  const totalSessions = 0;
-  const totalTuition = 0;
+  /* Số buổi = số ngày trong [startDate, endDate] có thứ khớp lịch đã chọn. */
+  const totalSessions = useMemo(() => {
+    if (!startDate || !endDate) return 0;
+    const from = new Date(`${startDate}T00:00:00`);
+    const to = new Date(`${endDate}T00:00:00`);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return 0;
+    const weekdays = new Set(
+      selectedDays
+        .map((d) => UI_DAY_TO_JS_WEEKDAY[d])
+        .filter((v): v is number => v !== undefined),
+    );
+    if (weekdays.size === 0) return 0;
+    let count = 0;
+    for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
+      if (weekdays.has(d.getDay())) count += 1;
+    }
+    return count;
+  }, [startDate, endDate, selectedDays]);
+  const totalTuition = totalSessions * feePerSession;
 
   const handleTeachingTypeChange = (value: "1-1" | "group") => {
     setTeachingType(value);
@@ -173,6 +250,7 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
       setSubject("");
       setGrade("");
       setTeachingType("1-1");
+      setMaxStudents("10");
       setDescription("");
       setClassFormat("ONLINE");
       setOnlineLocation("");
@@ -211,13 +289,34 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
     if (!className.trim()) e.className = copy.common.classNameError;
     if (!subject) e.subject = copy.common.subjectError;
     if (!grade) e.grade = copy.create.step1.gradeError;
+    if (teachingType === "group") {
+      const n = Number(maxStudents);
+      if (!Number.isInteger(n) || n < 2 || n > 10)
+        e.maxStudents = copy.create.step1.maxStudentsError;
+    }
+    setErrors(e);
+    return !Object.keys(e).length;
+  };
+
+  /* Bước 2: địa điểm/link bắt buộc (BUG-01). Lớp ONLINE phải là URL http(s). */
+  const validate2 = () => {
+    const e: typeof errors = {};
+    const value = (classFormat === "ONLINE" ? onlineLocation : offlineLocation).trim();
+    if (!value) {
+      e.location =
+        classFormat === "ONLINE"
+          ? copy.common.onlineLocationRequired
+          : copy.common.offlineLocationRequired;
+    } else if (classFormat === "ONLINE" && !/^https?:\/\/\S+$/i.test(value)) {
+      e.location = copy.common.onlineLinkError;
+    }
     setErrors(e);
     return !Object.keys(e).length;
   };
 
   const handleNext = () => {
     if (step === 1 && validate1()) setStep(2);
-    else if (step === 2) {
+    else if (step === 2 && validate2()) {
       const defaultLocation =
         classFormat === "ONLINE" ? onlineLocation : offlineLocation;
       setSchedules((prev) =>
@@ -272,7 +371,7 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
         subject,
         description: description.trim() || undefined,
         tuition: feePerSession,
-        maxStudents: teachingType === "1-1" ? 1 : 10,
+        maxStudents: teachingType === "1-1" ? 1 : Number(maxStudents),
         format: classFormat,
         location: location || undefined,
         curriculumId: curriculumId || undefined,
@@ -291,6 +390,27 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
           classId: created.id,
           schedules: scheduleItems,
         });
+        // Sinh buổi học theo lịch trong khoảng ngày của lớp (BUG-C: trước đây không có buổi nào).
+        const sessionItems = buildSessionItems({
+          slots: schedules,
+          startDate,
+          endDate,
+          classLocation: location,
+        });
+        // Lớp đã tạo xong ở đây: lỗi sinh buổi không được làm wizard kẹt hay báo như lỗi tạo lớp.
+        try {
+          for (let i = 0; i < sessionItems.length; i += SESSION_BULK_LIMIT) {
+            await axiosInstance.post("/sessions/bulk", {
+              classId: created.id,
+              sessions: sessionItems.slice(i, i + SESSION_BULK_LIMIT),
+            });
+          }
+        } catch (sessionErr) {
+          void invalidateClassRelatedQueries(queryClient);
+          toast.error(getErrorMessage(sessionErr, copy.create.toast.sessionsFailed));
+          setShowSuccess(true);
+          return;
+        }
       }
 
       void invalidateClassRelatedQueries(queryClient);
@@ -483,6 +603,28 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
                     </button>
                   ))}
                 </div>
+                {teachingType === "group" && (
+                  <div className="space-y-1.5 pt-2">
+                    <Label>{copy.create.step1.maxStudentsLabel}</Label>
+                    <Input
+                      type="number"
+                      min={2}
+                      max={10}
+                      step={1}
+                      value={maxStudents}
+                      onChange={(e) => {
+                        setMaxStudents(e.target.value);
+                        setErrors((p) => ({ ...p, maxStudents: "" }));
+                      }}
+                      invalid={!!errors.maxStudents}
+                      className="h-10 w-32"
+                    />
+                    <p className="text-xs text-[#9AAEA9] dark:text-muted-foreground">
+                      {copy.create.step1.maxStudentsHint}
+                    </p>
+                    <FieldError msg={errors.maxStudents} />
+                  </div>
+                )}
               </div>
 
               {/* Description */}
@@ -581,14 +723,19 @@ export const CreateClassModal = ({ open, onClose }: CreateClassModalProps) => {
                           <Input
                             type="text"
                             value={locationValue}
-                            onChange={(e) => setLocationValue(e.target.value)}
+                            onChange={(e) => {
+                              setLocationValue(e.target.value);
+                              if (selected) setErrors((p) => ({ ...p, location: "" }));
+                            }}
                             placeholder={
                               isOnline
                                 ? copy.common.onlineLocationPlaceholder
                                 : copy.common.offlineLocationPlaceholder
                             }
                             className="h-10"
+                            invalid={selected && !!errors.location}
                           />
+                          {selected && <FieldError msg={errors.location} />}
                         </div>
                       </div>
                     );

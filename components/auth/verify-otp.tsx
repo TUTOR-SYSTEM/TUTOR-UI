@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
 
 import { OtpInput } from "@/components/ui/otp-input.ui";
+import { Button } from "@/components/ui/button.ui";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { useAuthActions } from "@/lib/services/auth.service";
 import { getErrorMessage } from "@/lib/axios";
@@ -141,16 +142,17 @@ export const VerifyOtp = () => {
       </form>
 
       <div className="flex flex-col items-center gap-3 text-sm">
-        <button
+        <Button
           type="button"
+          variant="link"
           onClick={handleResend}
           disabled={cooldown > 0 || forgotPassword.isPending}
-          className="font-medium text-primary transition-colors hover:text-primary-hover disabled:cursor-not-allowed disabled:text-muted-foreground"
+          className="h-auto! font-medium text-primary transition-colors hover:text-primary-hover hover:no-underline disabled:cursor-not-allowed disabled:text-muted-foreground"
         >
           {cooldown > 0
             ? t.resendIn.replace("{s}", String(cooldown))
             : t.resendCode}
-        </button>
+        </Button>
         <Link
           href="/login"
           className="flex items-center justify-center gap-1.5 text-muted-foreground transition hover:text-foreground"

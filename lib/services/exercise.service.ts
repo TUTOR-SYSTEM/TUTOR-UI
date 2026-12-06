@@ -1,5 +1,5 @@
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
-import { useGet, usePost, usePatch } from "@/lib/axios/query";
+import { useGet, useGetAll, usePost, usePatch } from "@/lib/axios/query";
 import type { UseQueryOptions } from "@tanstack/react-query";
 import type {
   ApiResponse,
@@ -14,6 +14,15 @@ import type {
 // ─── Query keys ──────────────────────────────────────────────────────────────
 
 export const EXERCISES_QUERY_KEY = ["exercises"] as const;
+
+/** Toàn bộ bài nộp theo học sinh (mọi trang); trả mảng như `useExerciseActions().list`. */
+export function useAllExercises(args: { studentId?: string; sessionId?: string }, enabled = true) {
+  return useGetAll<ExerciseDetail, ExercisesResponse>(
+    [...EXERCISES_QUERY_KEY, "all", args],
+    "/exercises",
+    { params: args, pick: (p) => p.data, enabled },
+  );
+}
 
 // ─── Actions ─────────────────────────────────────────────────────────────────
 

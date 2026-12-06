@@ -1,5 +1,6 @@
+import { useMemo } from "react";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
-import { useGet, usePost, usePut, useDelete } from "@/lib/axios/query";
+import { useGet, useGetAll, usePost, usePut, useDelete } from "@/lib/axios/query";
 import type { QueryClient, UseQueryOptions } from "@tanstack/react-query";
 import { STUDENTS_QUERY_KEY } from "@/lib/services/student.service";
 import { ApiError } from "@/types";
@@ -15,6 +16,26 @@ import type {
 // ─── Query keys ──────────────────────────────────────────────────────────────
 
 export const CLASSES_QUERY_KEY = ["classes"] as const;
+
+/** Toàn bộ lớp (mọi trang) — dùng cho dropdown; giữ nguyên hình dạng `ClassesApiPayload`. */
+export function useAllClasses(enabled = true) {
+  const all = useGetAll<ApiClassRow, ClassesApiPayload>(
+    [...CLASSES_QUERY_KEY, "all"],
+    "/classes",
+    { pick: (p) => p.classes, enabled },
+  );
+  const data = useMemo<ClassesApiPayload | undefined>(
+    () =>
+      all.data
+        ? {
+            classes: all.data,
+            pagination: { total: all.data.length, page: 1, limit: all.data.length, totalPages: 1 },
+          }
+        : undefined,
+    [all.data],
+  );
+  return { ...all, data };
+}
 
 /**
  * Làm mới mọi dữ liệu bị ảnh hưởng khi lớp đổi (tên/mã/gia sư/roster...):
@@ -106,7 +127,10 @@ export function useClassActions(args?: {
     `/classes/${args?.studentsClassId ?? ""}/students`,
     {
       enabled: !!args?.studentsClassId,
-      select: (raw) => unwrapApiData<ClassStudentDto[]>(raw) ?? [],
+      select: (raw) => {
+        const d = unwrapApiData<unknown>(raw);
+        return Array.isArray(d) ? (d as ClassStudentDto[]) : [];
+      },
       ...args?.studentsOptions,
     },
   );

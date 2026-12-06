@@ -52,7 +52,10 @@ export function useScheduleActions(args?: {
     `/schedules/class/${args?.classId ?? ""}`,
     {
       enabled: !!args?.classId,
-      select: (raw) => unwrapApiData<ScheduleItem[]>(raw) ?? [],
+      select: (raw) => {
+        const d = unwrapApiData<unknown>(raw);
+        return Array.isArray(d) ? (d as ScheduleItem[]) : [];
+      },
       ...args?.byClassOptions,
     },
   );

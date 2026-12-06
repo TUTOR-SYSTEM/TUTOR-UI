@@ -44,11 +44,24 @@ export type DashboardStats = {
   revenueThisMonth: number;
   overdueTuitionCount: number;
   unpaidTuitionAmount: number;
+  childrenCount: number;
+  assignmentsPending: number;
+  assignmentsToGrade: number;
+  assignmentsGraded: number;
+};
+
+/** ADMIN only: thống kê user toàn hệ thống. */
+export type DashboardUserStats = {
+  total: number;
+  active: number;
+  newThisMonth: number;
+  byRole: Record<"ADMIN" | "TUTOR" | "STUDENT" | "PARENT", number>;
 };
 
 export type DashboardOverview = {
   role: "ADMIN" | "TUTOR" | "STUDENT" | "PARENT" | string;
   stats: DashboardStats;
+  users: DashboardUserStats | null;
   todaySchedule: DashboardScheduleItem[];
   upcomingSchedule: DashboardScheduleItem[];
   monthly: DashboardMonthly[];

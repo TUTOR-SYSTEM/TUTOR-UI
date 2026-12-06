@@ -1,6 +1,5 @@
 "use client";
 
-import { notFound } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button.ui";
@@ -35,8 +34,6 @@ const STATUS_STYLE: Record<Status, string> = {
 };
 
 export default function ApiGapsPage() {
-  if (process.env.NODE_ENV === "production") notFound();
-
   const copy = useApiGapsCopy();
   const [filter, setFilter] = useState<Status | "ALL">("ALL");
   const [query, setQuery] = useState("");

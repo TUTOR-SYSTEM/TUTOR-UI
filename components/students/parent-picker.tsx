@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
 import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
 import { FormField } from "@/components/ui/form-field.ui";
@@ -120,16 +123,45 @@ export function ParentPicker({
   const similar = ranked.filter((s) => s.match === "similar").slice(0, SUGGESTION_LIMIT);
   const isFetching = byTerm.isFetching || byWord.isFetching;
 
+  // Danh sách gợi ý bị ẩn khi ô mất focus (BUG-G: nếu không, nó đè lên nút Lưu). Gõ lại sẽ mở lại.
+  const [dismissed, setDismissed] = useState(false);
   // Once a parent is picked the name field shows that parent; hide the list until the user types again.
-  const showSuggestions = enabled && value.trim() !== linked?.name;
+  const showSuggestions = enabled && !dismissed && value.trim() !== linked?.name;
+
+  // The list floats above the page (portal + fixed) so it overlays the dialog footer instead of
+  // pushing content or scrolling the dialog body. Re-anchor on scroll/resize while it is open.
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  useEffect(() => {
+    if (!showSuggestions) return;
+    const update = () => {
+      const rect = anchorRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setPos({
+        top: rect.bottom + 4,
+        left: rect.left,
+        width: rect.width,
+        maxHeight: Math.max(120, window.innerHeight - rect.bottom - 16),
+      });
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [showSuggestions]);
 
   const handleChange = (next: string) => {
+    setDismissed(false);
     onValueChange?.(next);
     if (linked && next.trim() !== linked.name) onUnlink?.();
   };
 
   const handleSplitChange = (part: "last" | "first", next: string) => {
     if (!split) return;
+    setDismissed(false);
     if (part === "last") split.onLastNameChange(next);
     else split.onFirstNameChange(next);
     const combined = formatPersonName(
@@ -152,6 +184,7 @@ export function ParentPicker({
 
   return (
     <div className="flex flex-col gap-3">
+      <div ref={anchorRef}>
       {split ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField
@@ -164,6 +197,7 @@ export function ParentPicker({
               id="parent-picker-last-name"
               value={split.lastName}
               onChange={(e) => handleSplitChange("last", e.target.value)}
+              onBlur={() => setDismissed(true)}
               placeholder={split.lastPlaceholder}
               disabled={disabled}
               invalid={!!split.lastError}
@@ -180,6 +214,7 @@ export function ParentPicker({
               id="parent-picker-first-name"
               value={split.firstName}
               onChange={(e) => handleSplitChange("first", e.target.value)}
+              onBlur={() => setDismissed(true)}
               placeholder={split.firstPlaceholder}
               disabled={disabled}
               invalid={!!split.firstError}
@@ -193,6 +228,7 @@ export function ParentPicker({
             id="parent-picker-name"
             value={value}
             onChange={(e) => handleChange(e.target.value)}
+            onBlur={() => setDismissed(true)}
             placeholder={placeholder}
             disabled={disabled}
             invalid={!!error}
@@ -200,26 +236,35 @@ export function ParentPicker({
           />
         </FormField>
       )}
+      </div>
 
       {linked && !showSuggestions && (
         <p className="text-xs text-muted-foreground">{copy.parentPicker.linkedHint}</p>
       )}
 
-      {showSuggestions && (
-        <div className="flex flex-col gap-2">
-          {matched.length === 0 && similar.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              {isFetching ? copy.parentPicker.searching : copy.parentPicker.noResults}
-            </p>
-          )}
-          {matched.length > 0 && (
-            <SuggestionGroup title={copy.parentPicker.matchedGroup} items={matched} onPick={handlePick} />
-          )}
-          {similar.length > 0 && (
-            <SuggestionGroup title={copy.parentPicker.similarGroup} items={similar} onPick={handlePick} />
-          )}
-        </div>
-      )}
+      {showSuggestions &&
+        pos &&
+        createPortal(
+          // Giữ focus ở ô nhập khi bấm vào gợi ý, để onBlur không đóng danh sách trước khi chọn.
+          <div
+            style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
+            onMouseDown={(e) => e.preventDefault()}
+            className="fixed z-[60] flex flex-col gap-2 overflow-y-auto rounded-md border border-input bg-card p-2 shadow-lg"
+          >
+            {matched.length === 0 && similar.length === 0 && (
+              <p className="px-1 py-1 text-xs text-muted-foreground">
+                {isFetching ? copy.parentPicker.searching : copy.parentPicker.noResults}
+              </p>
+            )}
+            {matched.length > 0 && (
+              <SuggestionGroup title={copy.parentPicker.matchedGroup} items={matched} onPick={handlePick} />
+            )}
+            {similar.length > 0 && (
+              <SuggestionGroup title={copy.parentPicker.similarGroup} items={similar} onPick={handlePick} />
+            )}
+          </div>,
+          document.body,
+        )}
 
     </div>
   );

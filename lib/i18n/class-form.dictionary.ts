@@ -38,6 +38,9 @@ export type ClassFormDictionary = {
     feePlaceholder: string;
     feeCurrencySuffix: string;
     feeRequiredError: string;
+    onlineLinkError: string;
+    onlineLocationRequired: string;
+    offlineLocationRequired: string;
     descriptionPlaceholder: string;
     sessionsUnit: string;
     weekdayNames: Record<string, string>;
@@ -66,6 +69,9 @@ export type ClassFormDictionary = {
       gradePlaceholder: string;
       gradeError: string;
       teachingTypeLabel: string;
+      maxStudentsLabel: string;
+      maxStudentsHint: string;
+      maxStudentsError: string;
       descriptionLabel: string;
     };
     step2: {
@@ -109,6 +115,7 @@ export type ClassFormDictionary = {
       classIdMissing: string;
       createSuccess: string;
       createErrorFallback: string;
+      sessionsFailed: string;
     };
   };
   edit: {
@@ -170,6 +177,9 @@ const vi: ClassFormDictionary = {
     feePlaceholder: "350.000",
     feeCurrencySuffix: "đ",
     feeRequiredError: "Học phí phải lớn hơn 0",
+    onlineLinkError: "Link học online phải bắt đầu bằng http:// hoặc https://",
+    onlineLocationRequired: "Vui lòng nhập link học online",
+    offlineLocationRequired: "Vui lòng nhập địa chỉ lớp học",
     descriptionPlaceholder: "Mục tiêu, lộ trình, ghi chú cho lớp...",
     sessionsUnit: "buổi",
     weekdayNames: {
@@ -206,6 +216,9 @@ const vi: ClassFormDictionary = {
       gradePlaceholder: "Chọn cấp lớp",
       gradeError: "Vui lòng chọn cấp lớp",
       teachingTypeLabel: "Hình thức dạy",
+      maxStudentsLabel: "Sĩ số tối đa",
+      maxStudentsHint: "Từ 2 đến 10 học viên mỗi lớp.",
+      maxStudentsError: "Sĩ số phải từ 2 đến 10",
       descriptionLabel: "Mô tả ngắn",
     },
     step2: {
@@ -250,6 +263,7 @@ const vi: ClassFormDictionary = {
       classIdMissing: "Không nhận được ID lớp học từ server",
       createSuccess: "Tạo lớp học thành công!",
       createErrorFallback: "Tạo lớp học thất bại",
+      sessionsFailed: "Lớp đã được tạo nhưng chưa sinh được buổi học. Hãy bấm \"Sinh buổi theo lịch\" trong chi tiết lớp.",
     },
   },
   edit: {
@@ -311,6 +325,9 @@ const en: ClassFormDictionary = {
     feePlaceholder: "350,000",
     feeCurrencySuffix: "VND",
     feeRequiredError: "Fee must be greater than 0",
+    onlineLinkError: "Online link must start with http:// or https://",
+    onlineLocationRequired: "Please enter the online meeting link",
+    offlineLocationRequired: "Please enter the class address",
     descriptionPlaceholder: "Goals, roadmap, notes for the class...",
     sessionsUnit: "sessions",
     weekdayNames: {
@@ -347,6 +364,9 @@ const en: ClassFormDictionary = {
       gradePlaceholder: "Select grade level",
       gradeError: "Please select a grade level",
       teachingTypeLabel: "Teaching format",
+      maxStudentsLabel: "Maximum students",
+      maxStudentsHint: "Between 2 and 10 students per class.",
+      maxStudentsError: "Class size must be between 2 and 10",
       descriptionLabel: "Short description",
     },
     step2: {
@@ -391,6 +411,7 @@ const en: ClassFormDictionary = {
       classIdMissing: "Did not receive a class ID from the server",
       createSuccess: "Class created successfully!",
       createErrorFallback: "Failed to create class",
+      sessionsFailed: "The class was created but its sessions could not be generated. Click \"Generate from schedule\" in the class details.",
     },
   },
   edit: {

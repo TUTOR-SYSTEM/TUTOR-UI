@@ -12,15 +12,32 @@ export type ParentsDictionary = {
     submit: string;
     toastSuccess: string;
     toastError: string;
+    genderLabel: string;
+    genderMale: string;
+    genderFemale: string;
+    genderOther: string;
   };
   searchPlaceholder: string;
   columns: {
     index: string;
     name: string;
+    code: string;
     email: string;
     phone: string;
+    students: string;
     status: string;
     actions: string;
+  };
+  /** Nhãn popover khi phụ huynh có nhiều hơn số học sinh hiển thị trực tiếp. */
+  studentsDetail: (count: number) => string;
+  /** Chọn học sinh cho phụ huynh trong dialog thêm/sửa. */
+  studentPicker: {
+    label: string;
+    hint: string;
+    empty: string;
+    loading: string;
+    otherParent: string;
+    assignError: string;
   };
   statusActive: string;
   statusInactive: string;
@@ -47,6 +64,17 @@ export type ParentsDictionary = {
     edit: string;
     changePassword: string;
     delete: string;
+    /** Tooltip của nút xoá khi phụ huynh còn học sinh đang quản lý. */
+    deleteBlocked: string;
+  };
+  deleteDialog: {
+    title: string;
+    description: string;
+    warning: string;
+    confirm: string;
+    cancel: string;
+    toastSuccess: string;
+    toastError: string;
   };
   editDialog: {
     title: string;
@@ -61,15 +89,10 @@ export type ParentsDictionary = {
     emailInvalid: string;
     toastSuccess: string;
     toastError: string;
-  };
-  deleteDialog: {
-    title: string;
-    description: string;
-    warning: string;
-    confirm: string;
-    cancel: string;
-    toastSuccess: string;
-    toastError: string;
+    genderLabel: string;
+    genderMale: string;
+    genderFemale: string;
+    genderOther: string;
   };
 };
 
@@ -86,15 +109,30 @@ export const parentsDictionary: Record<Language, ParentsDictionary> = {
       submit: "Tạo phụ huynh",
       toastSuccess: "Đã tạo phụ huynh",
       toastError: "Không thể tạo phụ huynh",
+      genderLabel: "Giới tính",
+      genderMale: "Nam",
+      genderFemale: "Nữ",
+      genderOther: "Khác",
     },
     searchPlaceholder: "Tìm theo tên, email, SĐT...",
     columns: {
       index: "STT",
       name: "Phụ huynh",
+      code: "Mã phụ huynh",
       email: "Email",
       phone: "Số điện thoại",
+      students: "Học sinh",
       status: "Trạng thái",
       actions: "Thao tác",
+    },
+    studentsDetail: (count) => `Học sinh đang quản lý (${count})`,
+    studentPicker: {
+      label: "Học sinh đang quản lý",
+      hint: "Chọn học sinh thuộc phụ huynh này.",
+      empty: "Chưa có học sinh nào.",
+      loading: "Đang tải danh sách học sinh...",
+      otherParent: "Đang thuộc phụ huynh khác",
+      assignError: "Không thể cập nhật học sinh cho phụ huynh",
     },
     statusActive: "Hoạt động",
     statusInactive: "Đã khoá",
@@ -121,6 +159,16 @@ export const parentsDictionary: Record<Language, ParentsDictionary> = {
       edit: "Sửa thông tin",
       changePassword: "Đổi mật khẩu",
       delete: "Xoá phụ huynh",
+      deleteBlocked: "Không thể xoá khi phụ huynh còn học sinh đang quản lý",
+    },
+    deleteDialog: {
+      title: "Xoá phụ huynh",
+      description: "Bạn có chắc muốn xoá tài khoản phụ huynh này?",
+      warning: "Không thể hoàn tác. Phụ huynh đang liên kết với học sinh sẽ không xoá được.",
+      confirm: "Xoá",
+      cancel: "Hủy",
+      toastSuccess: "Đã xoá phụ huynh",
+      toastError: "Không thể xoá phụ huynh",
     },
     editDialog: {
       title: "Sửa thông tin phụ huynh",
@@ -135,15 +183,10 @@ export const parentsDictionary: Record<Language, ParentsDictionary> = {
       emailInvalid: "Email không hợp lệ",
       toastSuccess: "Đã cập nhật phụ huynh",
       toastError: "Không thể cập nhật phụ huynh",
-    },
-    deleteDialog: {
-      title: "Xoá phụ huynh",
-      description: "Bạn có chắc muốn xoá tài khoản phụ huynh này?",
-      warning: "Không thể hoàn tác. Phụ huynh đang liên kết với học sinh sẽ không xoá được.",
-      confirm: "Xoá",
-      cancel: "Hủy",
-      toastSuccess: "Đã xoá phụ huynh",
-      toastError: "Không thể xoá phụ huynh",
+      genderLabel: "Giới tính",
+      genderMale: "Nam",
+      genderFemale: "Nữ",
+      genderOther: "Khác",
     },
   },
   en: {
@@ -158,15 +201,30 @@ export const parentsDictionary: Record<Language, ParentsDictionary> = {
       submit: "Create parent",
       toastSuccess: "Parent created",
       toastError: "Could not create parent",
+      genderLabel: "Gender",
+      genderMale: "Male",
+      genderFemale: "Female",
+      genderOther: "Other",
     },
     searchPlaceholder: "Search name, email, phone...",
     columns: {
       index: "No.",
       name: "Parent",
+      code: "Parent code",
       email: "Email",
       phone: "Phone",
+      students: "Students",
       status: "Status",
       actions: "Actions",
+    },
+    studentsDetail: (count) => `Managed students (${count})`,
+    studentPicker: {
+      label: "Managed students",
+      hint: "Select the students this parent manages.",
+      empty: "No students yet.",
+      loading: "Loading students...",
+      otherParent: "Currently belongs to another parent",
+      assignError: "Could not update the parent's students",
     },
     statusActive: "Active",
     statusInactive: "Locked",
@@ -193,6 +251,16 @@ export const parentsDictionary: Record<Language, ParentsDictionary> = {
       edit: "Edit",
       changePassword: "Change password",
       delete: "Delete parent",
+      deleteBlocked: "Cannot delete while the parent still manages students",
+    },
+    deleteDialog: {
+      title: "Delete parent",
+      description: "Are you sure you want to delete this parent account?",
+      warning: "This cannot be undone. Parents linked to students cannot be deleted.",
+      confirm: "Delete",
+      cancel: "Cancel",
+      toastSuccess: "Parent deleted",
+      toastError: "Could not delete parent",
     },
     editDialog: {
       title: "Edit parent",
@@ -207,15 +275,10 @@ export const parentsDictionary: Record<Language, ParentsDictionary> = {
       emailInvalid: "Invalid email address",
       toastSuccess: "Parent updated",
       toastError: "Could not update parent",
-    },
-    deleteDialog: {
-      title: "Delete parent",
-      description: "Are you sure you want to delete this parent account?",
-      warning: "This cannot be undone. Parents linked to students cannot be deleted.",
-      confirm: "Delete",
-      cancel: "Cancel",
-      toastSuccess: "Parent deleted",
-      toastError: "Could not delete parent",
+      genderLabel: "Gender",
+      genderMale: "Male",
+      genderFemale: "Female",
+      genderOther: "Other",
     },
   },
 };
