@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button.ui";
+import { useClassLocationHintCopy } from "@/hooks/useClassLocationHintCopy.hook";
 
 type ClassLocationHintProps = {
   /** Địa điểm/link mặc định của lớp (rỗng khi lớp chưa có). */
@@ -21,13 +22,14 @@ export function ClassLocationHint({
   value,
   onUseClassLocation,
 }: ClassLocationHintProps) {
+  const copy = useClassLocationHintCopy();
   const base = classLocation?.trim();
   if (!base) return null;
   const changed = value.trim() !== base;
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-      <span>Theo lớp:</span>
+      <span>{copy.byClass}</span>
       {isLink(base) ? (
         <a
           href={base}
@@ -48,7 +50,7 @@ export function ClassLocationHint({
           onClick={onUseClassLocation}
           className="h-auto px-1 py-0.5 text-xs"
         >
-          Dùng địa điểm của lớp
+          {copy.useClassLocation}
         </Button>
       )}
     </div>

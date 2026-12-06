@@ -1,5 +1,6 @@
 "use client";
 
+import { useParentPortalActions } from "@/lib/services/parent-portal.service";
 import { currentPersonName } from "@/lib/format/person-name";
 import { useMemo } from "react";
 import Link from "next/link";
@@ -37,6 +38,9 @@ import type {
   SessionStatus,
   TuitionRecord,
 } from "@/types";
+import type { ClassDetailWatchDictionary } from "@/lib/i18n/class-detail-watch.dictionary";
+import { useClassDetailWatchCopy } from "@/hooks/useClassDetailWatchCopy.hook";
+import { currentLocaleTag } from "@/lib/i18n/locale-tag";
 
 /* ─── `/classes/:id/watches` response — purpose-built for this page ─── */
 
@@ -111,7 +115,7 @@ const fmtTime = (iso?: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ""
-    : d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    : d.toLocaleTimeString(currentLocaleTag(), { hour: "2-digit", minute: "2-digit" });
 };
 
 const fmtSessionRange = (start?: string, end?: string) => {
@@ -123,55 +127,43 @@ const fmtSessionRange = (start?: string, end?: string) => {
 const fmtDate = (iso?: string | null) => {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("vi-VN");
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString(currentLocaleTag());
 };
 
-const money = (v: number) => v.toLocaleString("vi-VN") + "đ";
+const money = (v: number) =>
+  currentLocaleTag() === "en-US"
+    ? new Intl.NumberFormat("en-US", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(v)
+    : v.toLocaleString("vi-VN") + "đ";
 
-const WEEKDAY_LABEL = [
-  "CHỦ NHẬT",
-  "THỨ 2",
-  "THỨ 3",
-  "THỨ 4",
-  "THỨ 5",
-  "THỨ 6",
-  "THỨ 7",
-];
-
-const sessionDateParts = (iso?: string) => {
+const sessionDateParts = (
+  iso: string | undefined,
+  weekdays: string[],
+  monthShort: (m: number) => string,
+) => {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
   return {
-    weekday: WEEKDAY_LABEL[d.getDay()],
+    weekday: weekdays[d.getDay()],
     day: d.getDate(),
-    month: `Th${d.getMonth() + 1}`,
+    month: monthShort(d.getMonth() + 1),
   };
 };
 
-const timeAgo = (iso: string) => {
+const timeAgo = (iso: string, t: ClassDetailWatchDictionary["timeAgo"]) => {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "vừa xong";
-  if (mins < 60) return `${mins} phút trước`;
+  if (mins < 1) return t.justNow;
+  if (mins < 60) return t.minutes(mins);
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} giờ trước`;
+  if (hours < 24) return t.hours(hours);
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} ngày trước`;
+  if (days < 7) return t.days(days);
   const weeks = Math.floor(days / 7);
-  if (weeks < 5) return `${weeks} tuần trước`;
-  return `${Math.floor(days / 30)} tháng trước`;
+  if (weeks < 5) return t.weeks(weeks);
+  return t.months(Math.floor(days / 30));
 };
 
-const DOW_ABBR: Record<string, string> = {
-  MONDAY: "T2",
-  TUESDAY: "T3",
-  WEDNESDAY: "T4",
-  THURSDAY: "T5",
-  FRIDAY: "T6",
-  SATURDAY: "T7",
-  SUNDAY: "CN",
-};
 const DOW_ORDER = [
   "MONDAY",
   "TUESDAY",
@@ -182,62 +174,18 @@ const DOW_ORDER = [
   "SUNDAY",
 ];
 
-const FORMAT_LABEL: Record<string, string> = {
-  ONLINE: "Trực tuyến",
-  OFFLINE: "Trực tiếp",
+const SESSION_STATUS_CLASS: Record<SessionStatus, string> = {
+  SCHEDULED: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+  ONGOING: "bg-primary/10 text-primary",
+  POSTPONED: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
+  COMPLETED: "bg-muted text-muted-foreground",
+  CANCELLED: "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400",
 };
 
-const CLASS_STATUS_LABEL: Record<string, string> = {
-  OPEN: "Đang học",
-  UPCOMING: "Sắp khai giảng",
-  CLOSED: "Đã kết thúc",
-};
-
-const SESSION_STATUS_META: Record<
-  SessionStatus,
-  { label: string; className: string }
-> = {
-  SCHEDULED: {
-    label: "Sắp diễn ra",
-    className:
-      "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
-  },
-  ONGOING: {
-    label: "Đang diễn ra",
-    className: "bg-primary/10 text-primary",
-  },
-  POSTPONED: {
-    label: "Tạm hoãn",
-    className:
-      "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
-  },
-  COMPLETED: { label: "Đã kết thúc", className: "bg-muted text-muted-foreground" },
-  CANCELLED: {
-    label: "Đã hủy",
-    className:
-      "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400",
-  },
-};
-
-const TUITION_STATUS_META: Record<
-  string,
-  { label: string; className: string }
-> = {
-  PAID: {
-    label: "Đã đóng",
-    className:
-      "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400",
-  },
-  UNPAID: {
-    label: "Chưa đóng",
-    className:
-      "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
-  },
-  OVERDUE: {
-    label: "Quá hạn",
-    className:
-      "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400",
-  },
+const TUITION_STATUS_CLASS: Record<string, string> = {
+  PAID: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400",
+  UNPAID: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
+  OVERDUE: "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400",
 };
 
 const NOTIF_DOT: Record<NotificationType, string> = {
@@ -280,6 +228,7 @@ type ClassDetailWatchPageProps = { classId: string };
 export const ClassDetailWatchPage = ({
   classId,
 }: ClassDetailWatchPageProps) => {
+  const copy = useClassDetailWatchCopy();
   const role = useCurrentUserRole();
   const viewerId = useCurrentUserId();
 
@@ -325,7 +274,7 @@ export const ClassDetailWatchPage = ({
       const key = l.chapterId ?? NO_CHAPTER_KEY;
       if (!byChapter.has(key)) {
         byChapter.set(key, {
-          title: l.chapterTitle ?? "Chưa phân chương",
+          title: l.chapterTitle ?? copy.noChapter,
           lessons: [],
         });
       }
@@ -344,10 +293,19 @@ export const ClassDetailWatchPage = ({
 
   const totalLessons = materials?.lessons?.length ?? 0;
 
+  // Con của phụ huynh (nguồn chung với học phí/bài tập: GET /students/my-children).
+  const { children: myChildren } = useParentPortalActions({
+    childrenEnabled: role === "PARENT",
+  });
+  const childIdSet = useMemo(
+    () => new Set((myChildren.data ?? []).map((c) => c.id)),
+    [myChildren.data],
+  );
+
   const myStudentId = useMemo(() => {
     if (role === "STUDENT") return viewerId;
     if (role === "PARENT")
-      return students.find((s) => s.parent?.id === viewerId)?.id ?? null;
+      return students.find((s) => childIdSet.has(s.id))?.id ?? null;
     return null;
   }, [role, viewerId, students]);
 
@@ -374,11 +332,11 @@ export const ClassDetailWatchPage = ({
   );
 
   const scheduleLabel = useMemo(() => {
-    if (!schedules.length) return "Chưa có lịch";
+    if (!schedules.length) return copy.noSchedule;
     const days = Array.from(new Set(schedules.map((s) => s.dayOfWeek))).sort(
       (a, b) => DOW_ORDER.indexOf(a) - DOW_ORDER.indexOf(b),
     );
-    const dayPart = days.map((d) => DOW_ABBR[d] ?? d).join(" & ");
+    const dayPart = days.map((d) => copy.dowAbbr[d] ?? d).join(" & ");
     return schedules[0]?.startTime
       ? `${dayPart} · ${schedules[0].startTime}`
       : dayPart;
@@ -401,11 +359,11 @@ export const ClassDetailWatchPage = ({
     if (!recentSession) return null;
     if (/kiểm tra|thi\b/i.test(recentSession.title ?? ""))
       return {
-        label: "Kiểm tra",
+        label: copy.kiemTra,
         className:
           "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400",
       };
-    return SESSION_STATUS_META[recentSession.status];
+    return { label: copy.sessionStatus[recentSession.status], className: SESSION_STATUS_CLASS[recentSession.status] };
   }, [recentSession]);
 
   const feePerSession = Number(cls?.tuition ?? 0) || 0;
@@ -420,7 +378,7 @@ export const ClassDetailWatchPage = ({
         );
         return Number.isNaN(d.getTime())
           ? "—"
-          : `Tháng ${d.getMonth() + 1}/${d.getFullYear()}`;
+          : copy.monthYear(d.getMonth() + 1, d.getFullYear());
       })()
     : "—";
 
@@ -437,13 +395,13 @@ export const ClassDetailWatchPage = ({
       <div className="flex flex-col items-center justify-center py-32 text-center">
         <XCircle className="size-10 text-red-500" />
         <p className="mt-3 text-sm font-medium text-muted-foreground">
-          {getErrorMessage(classError) || "Không thể tải thông tin lớp học"}
+          {getErrorMessage(classError) || copy.loadFallback}
         </p>
         <Link
           href="/classes"
           className="mt-4 text-sm font-medium text-primary transition-opacity hover:opacity-75"
         >
-          Quay lại danh sách lớp
+          {copy.backToList}
         </Link>
       </div>
     );
@@ -461,10 +419,10 @@ export const ClassDetailWatchPage = ({
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-medium">
             <span className="size-1.5 rounded-full bg-emerald-300" />
-            {CLASS_STATUS_LABEL[cls.status] ?? cls.status}
+            {copy.classStatus[cls.status] ?? cls.status}
           </span>
           <span className="rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-medium">
-            Mã lớp: {cls.code}
+            {copy.classCodePrefix} {cls.code}
           </span>
         </div>
 
@@ -476,7 +434,7 @@ export const ClassDetailWatchPage = ({
           </div>
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wide text-white/70">
-              Gia sư phụ trách
+              {copy.tutorInCharge}
             </p>
             <p className="text-sm font-semibold">
               {tutor ? fullName(tutor) || "—" : "—"}
@@ -486,25 +444,25 @@ export const ClassDetailWatchPage = ({
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl bg-white/10 px-4 py-3">
-            <p className="text-[11px] text-white/70">Lịch học</p>
+            <p className="text-[11px] text-white/70">{copy.scheduleSection}</p>
             <p className="mt-1 text-sm font-semibold">{scheduleLabel}</p>
           </div>
           <div className="rounded-xl bg-white/10 px-4 py-3">
-            <p className="text-[11px] text-white/70">Học phí / buổi</p>
+            <p className="text-[11px] text-white/70">{copy.feePerSessionLabel}</p>
             <p className="mt-1 text-sm font-semibold">
               {money(feePerSession)}
             </p>
           </div>
           <div className="rounded-xl bg-white/10 px-4 py-3">
-            <p className="text-[11px] text-white/70">Sĩ số lớp</p>
+            <p className="text-[11px] text-white/70">{copy.rosterLabel}</p>
             <p className="mt-1 text-sm font-semibold">
-              {students.length} học sinh
+              {copy.studentsCount(students.length)}
             </p>
           </div>
           <div className="rounded-xl bg-white/10 px-4 py-3">
-            <p className="text-[11px] text-white/70">Hình thức</p>
+            <p className="text-[11px] text-white/70">{copy.formatField}</p>
             <p className="mt-1 text-sm font-semibold">
-              {cls.format ? (FORMAT_LABEL[cls.format] ?? cls.format) : "—"}
+              {cls.format ? (copy.formatLabel[cls.format] ?? cls.format) : "—"}
             </p>
           </div>
         </div>
@@ -515,7 +473,7 @@ export const ClassDetailWatchPage = ({
         <div className="space-y-4 lg:col-span-2">
           <SectionCard
             icon={Calendar}
-            title="Buổi học gần đây"
+            title={copy.recentSessions}
             headerRight={
               <span className="text-xs text-muted-foreground">
                 {scheduleLabel}
@@ -524,7 +482,7 @@ export const ClassDetailWatchPage = ({
           >
             {!recentSession ? (
               <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-                Chưa có buổi học nào
+                {copy.noRecentSession}
               </p>
             ) : (
               <Link
@@ -533,7 +491,7 @@ export const ClassDetailWatchPage = ({
               >
                 <div className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-muted px-2 py-1.5 text-center">
                   {(() => {
-                    const parts = sessionDateParts(recentSession.startAt);
+                    const parts = sessionDateParts(recentSession.startAt, copy.weekdays, copy.monthShort);
                     return (
                       <>
                         <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -552,7 +510,7 @@ export const ClassDetailWatchPage = ({
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold leading-tight">
                     {recentSession.title ||
-                      `Buổi ${recentSession.sessionNumber}`}
+                      copy.sessionNo(recentSession.sessionNumber)}
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
@@ -566,7 +524,7 @@ export const ClassDetailWatchPage = ({
                       <MapPin className="size-3" />
                       {recentSession.location ||
                         cls.location ||
-                        (cls.format === "ONLINE" ? "Trực tuyến" : "—")}
+                        (cls.format === "ONLINE" ? copy.formatLabel.ONLINE : "—")}
                     </span>
                   </p>
                 </div>
@@ -586,16 +544,16 @@ export const ClassDetailWatchPage = ({
 
           <SectionCard
             icon={BookOpen}
-            title="Chương trình học"
+            title={copy.chapterProgram}
             headerRight={
               <span className="text-xs text-muted-foreground">
-                {totalLessons} bài học
+                {copy.lessonCount(totalLessons)}
               </span>
             }
           >
             {curriculumChapters.length === 0 ? (
               <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-                Lớp chưa gắn chương trình học
+                {copy.noCurriculum}
               </p>
             ) : (
               <div className="divide-y">
@@ -613,16 +571,16 @@ export const ClassDetailWatchPage = ({
                   href={`/classes/${classId}/curriculum`}
                   className="text-sm font-medium text-primary hover:opacity-75"
                 >
-                  Xem chi tiết chương trình học
+                  {copy.viewCurriculum}
                 </Link>
               </div>
             )}
           </SectionCard>
 
-          <SectionCard icon={Users} title="Thông báo từ gia sư">
+          <SectionCard icon={Users} title={copy.announcements}>
             {notifications.length === 0 ? (
               <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-                Chưa có thông báo
+                {copy.noAnnouncements}
               </p>
             ) : (
               <div className="divide-y px-5">
@@ -638,7 +596,7 @@ export const ClassDetailWatchPage = ({
                           {n.title}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          {timeAgo(n.createdAt)}
+                          {timeAgo(n.createdAt, copy.timeAgo)}
                         </span>
                       </p>
                       {(n.content || n.subContent) && (
@@ -656,40 +614,40 @@ export const ClassDetailWatchPage = ({
 
         {/* Right column */}
         <div className="space-y-4">
-          <SectionCard icon={BookOpen} title="Thông tin lớp học">
+          <SectionCard icon={BookOpen} title={copy.classInfo}>
             <div className="divide-y">
-              <InfoRow icon={BookOpen} label="Môn học" value={cls.subject} />
+              <InfoRow icon={BookOpen} label={copy.subject} value={cls.subject} />
               <InfoRow
                 icon={Calendar}
-                label="Khai giảng"
+                label={copy.openingDate}
                 value={fmtDate(cls.startTime)}
               />
               <InfoRow
                 icon={Calendar}
-                label="Số buổi/tuần"
-                value={sessionsPerWeek > 0 ? `${sessionsPerWeek} buổi` : "—"}
+                label={copy.sessionsPerWeek}
+                value={sessionsPerWeek > 0 ? copy.sessionsPerWeekCount(sessionsPerWeek) : "—"}
               />
               <InfoRow
                 icon={Clock}
-                label="Thời lượng"
-                value={durationMinutes ? `${durationMinutes} phút/buổi` : "—"}
+                label={copy.durationLabel}
+                value={durationMinutes ? copy.durationMinutesCount(durationMinutes) : "—"}
               />
               <InfoRow
                 icon={Users}
-                label="Sĩ số"
-                value={`${students.length} học sinh`}
+                label={copy.rosterField}
+                value={copy.studentsCount(students.length)}
               />
               <InfoRow
                 icon={MapPin}
-                label="Hình thức"
+                label={copy.formatField}
                 value={
-                  cls.format ? (FORMAT_LABEL[cls.format] ?? cls.format) : "—"
+                  cls.format ? (copy.formatLabel[cls.format] ?? cls.format) : "—"
                 }
               />
               {cls.location && (
                 <InfoRow
                   icon={MapPin}
-                  label="Địa điểm"
+                  label={copy.locationLabel}
                   value={
                     cls.location.startsWith("http") ? (
                       <a
@@ -698,7 +656,7 @@ export const ClassDetailWatchPage = ({
                         rel="noopener noreferrer"
                         className="text-primary hover:underline"
                       >
-                        Vào lớp học
+                        {copy.enterClass}
                       </a>
                     ) : (
                       cls.location
@@ -709,15 +667,15 @@ export const ClassDetailWatchPage = ({
             </div>
           </SectionCard>
 
-          <SectionCard icon={Wallet} title="Học phí tháng này">
+          <SectionCard icon={Wallet} title={copy.tuitionThisMonth}>
             <div className="p-5">
               {!myStudentId ? (
                 <p className="text-sm text-muted-foreground">
-                  Không tìm thấy thông tin học phí.
+                  {copy.noTuitionInfo}
                 </p>
               ) : !currentTuition ? (
                 <p className="text-sm text-muted-foreground">
-                  Chưa có hóa đơn học phí cho lớp này.
+                  {copy.noInvoice}
                 </p>
               ) : (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
@@ -728,12 +686,10 @@ export const ClassDetailWatchPage = ({
                     <span
                       className={cn(
                         "rounded-full px-2.5 py-0.5 text-xs font-medium",
-                        TUITION_STATUS_META[currentTuition.status]
-                          ?.className,
+                        TUITION_STATUS_CLASS[currentTuition.status],
                       )}
                     >
-                      {TUITION_STATUS_META[currentTuition.status]?.label ??
-                        currentTuition.status}
+                      {copy.tuitionStatus[currentTuition.status] ?? currentTuition.status}
                     </span>
                   </div>
                   <p className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400">
@@ -741,20 +697,20 @@ export const ClassDetailWatchPage = ({
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {feeBreakdownCount
-                      ? `${feeBreakdownCount} buổi × ${money(feePerSession)}`
+                      ? copy.sessionsTimesMoney(feeBreakdownCount, money(feePerSession))
                       : null}
                     {currentTuition.paidDate
-                      ? ` · Đã thanh toán ngày ${fmtDate(currentTuition.paidDate)}`
+                      ? copy.paidOn(fmtDate(currentTuition.paidDate))
                       : currentTuition.dueDate
-                        ? ` · Hạn đóng ${fmtDate(currentTuition.dueDate)}`
+                        ? copy.dueOn(fmtDate(currentTuition.dueDate))
                         : null}
                   </p>
                 </div>
               )}
               <p className="mt-3 text-xs text-muted-foreground">
-                Chi tiết thanh toán do gia sư cập nhật. Xem đầy đủ tại mục{" "}
+                {copy.tuitionHint}{" "}
                 <Link href="/fees" className="font-medium text-primary">
-                  Học phí
+                  {copy.tuitionLink}
                 </Link>
                 .
               </p>
@@ -763,7 +719,7 @@ export const ClassDetailWatchPage = ({
 
           <SectionCard
             icon={Users}
-            title="Bạn cùng lớp"
+            title={copy.classmates}
             headerRight={
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                 {students.length}
@@ -772,7 +728,7 @@ export const ClassDetailWatchPage = ({
           >
             {students.length === 0 ? (
               <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-                Lớp chưa có học sinh
+                {copy.emptyRoster}
               </p>
             ) : (
               <div className="divide-y">
@@ -800,7 +756,7 @@ export const ClassDetailWatchPage = ({
                       </div>
                       {isMe && (
                         <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                          Bạn
+                          {copy.you}
                         </span>
                       )}
                     </div>

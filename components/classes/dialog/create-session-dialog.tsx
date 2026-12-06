@@ -14,8 +14,16 @@ import { Label } from "@/components/ui/label.ui";
 import { Select } from "@/components/ui/select.ui";
 import { useGet, usePost } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
-import type { ApiClassSchedule, ApiResponse, CurriculumLesson } from "@/types";
+import type {
+  ApiClassSchedule,
+  ApiResponse,
+  CreateSessionPayload,
+  CurriculumLesson,
+  StudentSessionDetail,
+} from "@/types";
 import { getErrorMessage } from "@/lib/axios";
+import { SESSIONS_QUERY_KEY } from "@/lib/services/session.service";
+import { useScheduleCopy } from "@/hooks/useScheduleCopy.hook";
 import { FieldError } from "../components/field-error";
 import { ClassLocationHint } from "../components/class-location-hint";
 
@@ -82,6 +90,7 @@ export function CreateSessionDialog({
   classSchedules,
 }: CreateSessionDialogProps) {
   const queryClient = useQueryClient();
+  const copy = useScheduleCopy().createSession;
   const [form, setForm] = useState<FormState>(getInitialState(classLocation));
   const [offScheduleOpen, setOffScheduleOpen] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
@@ -99,8 +108,12 @@ export function CreateSessionDialog({
   const lessonTheory = form.lessonId ? (lessonQuery.data?.theoryUrls ?? []) : [];
   const lessonExercise = form.lessonId ? (lessonQuery.data?.exerciseUrls ?? []) : [];
 
-  const update = <K extends keyof FormState>(field: K, value: FormState[K]) =>
+  const update = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    // Lỗi "nhập tiêu đề hoặc chọn bài giảng" tự gỡ khi một trong hai đã có giá trị (BUG-E).
+    if (field === "title" || field === "lessonId")
+      setErrors((p) => (p.title ? { ...p, title: "" } : p));
+  };
 
   /* reset when opened */
   useEffect(() => {
@@ -113,16 +126,16 @@ export function CreateSessionDialog({
   }, [open]);
 
   const { mutate, isPending: loading } = usePost<
-    unknown,
-    Record<string, unknown>
+    ApiResponse<StudentSessionDetail>,
+    CreateSessionPayload
   >("/sessions", {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["class-sessions", classId] });
-      toast.success("Tạo buổi học thành công!");
+      queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
+      toast.success(copy.toastSuccess);
       onClose();
     },
-    onError: (err) =>
-      toast.error(getErrorMessage(err, "Tạo buổi học thất bại")),
+    onError: (err) => toast.error(getErrorMessage(err, copy.toastError)),
   });
 
   useEffect(() => {
@@ -136,9 +149,9 @@ export function CreateSessionDialog({
 
   const validate = () => {
     const e: typeof errors = {};
-    if (!form.date) e.date = "Chọn ngày học";
-    if (!form.startTime) e.startTime = "Chọn giờ bắt đầu";
-    if (!form.endTime) e.endTime = "Chọn giờ kết thúc";
+    if (!form.date) e.date = copy.dateRequired;
+    if (!form.startTime) e.startTime = copy.startTimeRequired;
+    if (!form.endTime) e.endTime = copy.endTimeRequired;
     if (
       form.date &&
       form.startTime &&
@@ -146,10 +159,10 @@ export function CreateSessionDialog({
       new Date(`${form.date}T${form.endTime}`) <=
         new Date(`${form.date}T${form.startTime}`)
     ) {
-      e.endTime = "Giờ kết thúc phải sau giờ bắt đầu";
+      e.endTime = copy.endAfterStart;
     }
     if (!form.title.trim() && !form.lessonId) {
-      e.title = "Nhập tiêu đề buổi học hoặc chọn bài giảng";
+      e.title = copy.titleOrLessonError;
     }
     setErrors(e);
     return !Object.keys(e).length;
@@ -170,7 +183,7 @@ export function CreateSessionDialog({
   const handleSubmit = () => {
     if (!validate()) return;
     if (form.lessonId && lessonQuery.isLoading) {
-      toast.error("Đang tải tài liệu bài giảng, vui lòng thử lại");
+      toast.error(copy.lessonLoadingError);
       return;
     }
     if (isOffSchedule()) {
@@ -200,7 +213,7 @@ export function CreateSessionDialog({
   };
 
   const lessonOptions = [
-    { value: "", label: "Không gắn bài giảng" },
+    { value: "", label: copy.noLesson },
     ...lessons.map((lesson) => ({ value: lesson.id, label: lesson.title })),
   ];
 
@@ -211,30 +224,30 @@ export function CreateSessionDialog({
       onClose={() => setOffScheduleOpen(false)}
       onConfirm={submitSession}
       loading={loading}
-      title="Buổi học lệch lịch lớp"
-      description="Ngày giờ bạn chọn không khớp lịch cố định của lớp. Bạn vẫn muốn tạo buổi học này?"
-      confirmLabel="Vẫn tạo buổi học"
+      title={copy.offScheduleTitle}
+      description={copy.offScheduleDescription}
+      confirmLabel={copy.offScheduleConfirm}
       variant="default"
     />
     <Dialog
       isOpen={open}
       icon={CalendarPlus}
-      title="Tạo buổi học mới"
-      subtitle="Thêm một buổi học mới cho lớp"
-      cancelText="Hủy"
+      title={copy.title}
+      subtitle={copy.subtitle}
+      cancelText={copy.cancel}
       onCancel={onClose}
-      submitText={loading ? "Đang tạo..." : "Tạo buổi học"}
+      submitText={loading ? copy.submitting : copy.submit}
       submitIcon={loading ? undefined : Save}
       onSubmit={handleSubmit}
       loading={loading}
     >
       {/* Title */}
       <div className="space-y-1.5">
-        <Label>Tiêu đề buổi học</Label>
+        <Label>{copy.titleLabel}</Label>
         <Input
           value={form.title}
           onChange={(e) => update("title", e.target.value)}
-          placeholder="VD: Buổi 3 — Phương trình bậc hai"
+          placeholder={copy.titlePlaceholder}
           invalid={!!errors.title}
         />
         <FieldError msg={errors.title} />
@@ -242,7 +255,7 @@ export function CreateSessionDialog({
 
       {/* Lesson */}
       <div className="space-y-1.5">
-        <Label>Bài giảng</Label>
+        <Label>{copy.lessonLabel}</Label>
         <Select
           value={form.lessonId}
           onValueChange={(v) => update("lessonId", v)}
@@ -251,8 +264,11 @@ export function CreateSessionDialog({
         {form.lessonId && (
           <p className="text-xs text-muted-foreground">
             {lessonQuery.isLoading
-              ? "Đang tải tài liệu bài giảng..."
-              : `Sẽ tự thêm ${lessonTheory.length} tài liệu bài giảng và ${lessonExercise.length} bài tập.`}
+              ? copy.lessonLoading
+              : copy.lessonMaterialsSummary(
+                  lessonTheory.length,
+                  lessonExercise.length,
+                )}
           </p>
         )}
       </div>
@@ -260,7 +276,7 @@ export function CreateSessionDialog({
       {/* Date */}
       <div className="space-y-1.5">
         <Label>
-          Ngày học <span className="text-red-400">*</span>
+          {copy.dateLabel} <span className="text-red-400">*</span>
         </Label>
         <DatePicker
           value={form.date}
@@ -277,7 +293,7 @@ export function CreateSessionDialog({
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div className="space-y-1.5">
           <Label>
-            Giờ bắt đầu <span className="text-red-400">*</span>
+            {copy.startTimeLabel} <span className="text-red-400">*</span>
           </Label>
           <TimePicker
             value={form.startTime}
@@ -291,7 +307,7 @@ export function CreateSessionDialog({
         </div>
         <div className="space-y-1.5">
           <Label>
-            Giờ kết thúc <span className="text-red-400">*</span>
+            {copy.endTimeLabel} <span className="text-red-400">*</span>
           </Label>
           <TimePicker
             value={form.endTime}
@@ -307,11 +323,11 @@ export function CreateSessionDialog({
 
       {/* Location */}
       <div className="space-y-1.5">
-        <Label>Địa điểm / Link học</Label>
+        <Label>{copy.locationLabel}</Label>
         <Input
           value={form.location}
           onChange={(e) => update("location", e.target.value)}
-          placeholder="Link Zoom/Meet hoặc địa chỉ lớp học..."
+          placeholder={copy.locationPlaceholder}
         />
         <ClassLocationHint
           classLocation={classLocation}
@@ -324,12 +340,12 @@ export function CreateSessionDialog({
 
       {/* Note */}
       <div className="space-y-1.5">
-        <Label>Ghi chú</Label>
+        <Label>{copy.noteLabel}</Label>
         <textarea
           value={form.note}
           onChange={(e) => update("note", e.target.value)}
           rows={3}
-          placeholder="Ghi chú cho buổi học..."
+          placeholder={copy.notePlaceholder}
           className="w-full resize-none rounded-lg border border-[#E7EEEC] dark:border-border bg-white dark:bg-card px-3 py-2.5 text-sm text-[#16302b] dark:text-foreground outline-none placeholder:text-[#9AAEA9] focus:border-[#0E9F8E] focus:ring-2 focus:ring-[#0E9F8E]/30 transition-colors"
         />
       </div>

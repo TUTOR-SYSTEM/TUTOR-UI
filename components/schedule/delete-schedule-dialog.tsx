@@ -8,6 +8,7 @@ import { useSessionActions, SESSIONS_QUERY_KEY } from "@/lib/services/session.se
 import { useScheduleCopy } from "@/hooks/useScheduleCopy.hook";
 import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
 import { useQueryClient } from "@tanstack/react-query";
+import { currentLocaleTag } from "@/lib/i18n/locale-tag";
 import type { StudentSessionListItem } from "@/types";
 
 type DeleteScheduleDialogProps = {
@@ -38,8 +39,8 @@ export function DeleteScheduleDialog({ session, onClose }: DeleteScheduleDialogP
     });
   };
 
-  const dateStr = session ? new Date(session.startAt).toLocaleDateString("vi-VN") : "";
-  const timeStr = session ? `${session.startAt ? new Date(session.startAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : ""}` : "";
+  const dateStr = session ? new Date(session.startAt).toLocaleDateString(currentLocaleTag()) : "";
+  const timeStr = session ? `${session.startAt ? new Date(session.startAt).toLocaleTimeString(currentLocaleTag(), { hour: "2-digit", minute: "2-digit" }) : ""}` : "";
 
   return (
     <ConfirmDialog

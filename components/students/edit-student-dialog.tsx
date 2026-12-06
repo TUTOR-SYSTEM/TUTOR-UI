@@ -12,18 +12,20 @@ import { Input } from "@/components/ui/input.ui";
 import { DatePicker } from "@/components/ui/date-picker.ui";
 import { Select } from "@/components/ui/select.ui";
 import { cn } from "@/lib/utils";
-import { usePut } from "@/lib/axios/query";
 import { showFormApiError } from "@/lib/axios/form-error";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { useQueryClient } from "@tanstack/react-query";
 import { getErrorMessage } from "@/lib/axios/api-error";
 import { CLASSES_QUERY_KEY, useClassActions } from "@/lib/services/class.service";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
-import { useAdminTutors } from "@/hooks/useAdminUsers.hook";
+import { useAllAdminTutors } from "@/hooks/useAdminUsers.hook";
 import { currentPersonName, formatPersonName } from "@/lib/format/person-name";
 import { useStudentsCopy } from "@/hooks/useStudentsCopy.hook";
 import { toParentOption } from "@/components/students/parent-picker";
-import { useStudentActions } from "@/lib/services/student.service";
+import {
+  useAllStudentParents,
+  useStudentActions,
+} from "@/lib/services/student.service";
 import { useLocale } from "@/hooks/useLocale.hook";
 import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
 import type { StudentsDictionary } from "@/lib/i18n/students.dictionary";
@@ -173,14 +175,13 @@ export function EditStudentDialog({ student, onClose, onSaved }: Props) {
     student && picked?.studentId === student.id ? picked.parent : null;
 
   const { language } = useLocale();
-  const parentsQuery = useStudentActions({
-    parents: { page: 1, limit: 50 },
-    parentsOptions: { enabled: open && isAdmin },
+  const studentActions = useStudentActions({
     generateCodeOptions: { enabled: false },
-  }).parents;
+  });
+  const { data: allParents } = useAllStudentParents(open && isAdmin);
   const parentOptions = useMemo(
-    () => (parentsQuery.data?.parents ?? []).map((u) => toParentOption(u, language)),
-    [parentsQuery.data, language],
+    () => (allParents ?? []).map((u) => toParentOption(u, language)),
+    [allParents, language],
   );
   const currentParentId = otherParent?.id ?? student?.parentId ?? "";
   const selectParentOptions = useMemo(() => {
@@ -221,10 +222,7 @@ export function EditStudentDialog({ student, onClose, onSaved }: Props) {
   }, [student, reset]);
 
   /* admin picks the managing tutor; the class picker then lists that tutor's classes */
-  const { data: tutorsRaw } = useAdminTutors(
-    { page: 1, limit: 100 },
-    open && isAdmin,
-  );
+  const { data: tutorsRaw } = useAllAdminTutors(open && isAdmin);
   const tutorOptions = useMemo(
     () =>
       (tutorsRaw?.tutors ?? []).map((t) => ({
@@ -261,9 +259,7 @@ export function EditStudentDialog({ student, onClose, onSaved }: Props) {
   }, [managedClasses, copy]);
 
   /* mutation */
-  const updateStudent = usePut<unknown, UpdateStudentPayload>(
-    (payload) => `/students/${payload.id}`,
-  );
+  const updateStudent = studentActions.update;
 
   const onSubmit = (values: FormValues) => {
     if (!student) return;
@@ -276,15 +272,17 @@ export function EditStudentDialog({ student, onClose, onSaved }: Props) {
         isAdmin && values.tutorId && values.tutorId !== student.tutorId
           ? values.tutorId
           : undefined,
-      studentPhone: values.studentPhone?.trim() || undefined,
+      // Send cleared fields as "" (not undefined): BE maps empty strings to NULL, so clearing a
+      // phone/address actually persists instead of silently keeping the old value.
+      studentPhone: values.studentPhone?.trim() ?? "",
       gender: values.gender,
       birthday: values.birthday
         ? new Date(values.birthday).toISOString()
         : undefined,
-      school: values.school?.trim() || undefined,
-      address: values.address?.trim() || undefined,
-      district: values.district?.trim() || undefined,
-      province: values.province?.trim() || undefined,
+      school: values.school?.trim() ?? "",
+      address: values.address?.trim() ?? "",
+      district: values.district?.trim() ?? "",
+      province: values.province?.trim() ?? "",
       ...(otherParent ? { parentId: otherParent.id } : {}),
     };
 

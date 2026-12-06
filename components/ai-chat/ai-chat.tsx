@@ -4,6 +4,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { Bot, Send, User, Square, Sparkles } from "lucide-react";
 import { usePost } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
+import { Button } from "@/components/ui/button.ui";
+import { useAiChatCopy } from "@/hooks/useAiChatCopy.hook";
 
 interface Message {
   role: "user" | "assistant";
@@ -11,6 +13,7 @@ interface Message {
 }
 
 export const AiChatPage = () => {
+  const copy = useAiChatCopy();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -35,7 +38,10 @@ export const AiChatPage = () => {
           const data = unwrapApiData<{ reply: string }>(res);
           setMessages((prev) => [
             ...prev,
-            { role: "assistant", content: data?.reply ?? "" },
+            {
+              role: "assistant",
+              content: data?.reply ?? copy.page.replyFallback,
+            },
           ]);
         },
         onError: () => {
@@ -43,13 +49,13 @@ export const AiChatPage = () => {
             ...prev,
             {
               role: "assistant",
-              content: "Xin lỗi, đã xảy ra lỗi. Vui lòng thử lại sau.",
+              content: copy.page.errorFallback,
             },
           ]);
         },
       },
     );
-  }, [input, isLoading, chatMutation]);
+  }, [input, isLoading, chatMutation, copy.page.errorFallback, copy.page.replyFallback]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({
@@ -73,9 +79,11 @@ export const AiChatPage = () => {
           <Sparkles className="size-5 text-white" />
         </div>
         <div>
-          <h2 className="text-lg font-bold text-[#16302b] dark:text-foreground">AI Trợ lý</h2>
+          <h2 className="text-lg font-bold text-[#16302b] dark:text-foreground">
+            {copy.page.title}
+          </h2>
           <p className="text-xs text-[#8AA09B] dark:text-muted-foreground">
-            Hỏi bất cứ điều gì về việc học
+            {copy.page.subtitle}
           </p>
         </div>
       </div>
@@ -91,11 +99,10 @@ export const AiChatPage = () => {
               <Bot className="size-8 text-[#12b3a0] dark:text-[#2DD4BF]" />
             </div>
             <h3 className="text-lg font-semibold text-[#16302b] dark:text-foreground">
-              Chào bạn! Tôi có thể giúp gì?
+              {copy.page.emptyTitle}
             </h3>
             <p className="mt-1 max-w-sm text-sm text-[#8AA09B] dark:text-muted-foreground">
-              Hãy hỏi tôi về lịch học, bài tập, hoặc bất cứ điều gì liên quan
-              đến việc học của bạn.
+              {copy.page.emptyBody}
             </p>
           </div>
         )}
@@ -168,28 +175,33 @@ export const AiChatPage = () => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Nhập tin nhắn..."
+            placeholder={copy.page.inputPlaceholder}
             rows={1}
             className="flex-1 resize-none bg-transparent text-sm text-[#16302b] dark:text-foreground outline-none placeholder:text-[#8AA09B]"
             style={{ maxHeight: "120px" }}
           />
           {isLoading ? (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-lg"
               disabled
-              className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#e8f5f2] dark:bg-primary-light text-[#8AA09B] dark:text-muted-foreground"
+              aria-label={copy.page.stopAria}
+              className="shrink-0 rounded-xl bg-[#e8f5f2] text-[#8AA09B] dark:bg-primary-light dark:text-muted-foreground"
             >
               <Square className="size-4" />
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
+              size="icon-lg"
               onClick={sendMessage}
               disabled={!input.trim()}
-              className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#12b3a0] text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+              aria-label={copy.page.sendAria}
+              className="shrink-0 rounded-xl bg-[#12b3a0] text-white transition-opacity hover:bg-[#12b3a0] hover:opacity-90 disabled:opacity-40"
             >
               <Send className="size-4" />
-            </button>
+            </Button>
           )}
         </div>
       </div>

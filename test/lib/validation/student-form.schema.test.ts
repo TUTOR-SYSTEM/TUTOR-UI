@@ -8,6 +8,7 @@ const m = studentsDictionary.vi.validation;
 
 const valid = {
   studentName: "Trần Văn Khoa",
+  email: "khoa@example.com",
   userCode: "CWEOA8",
   classCode: "",
   gender: GENDER_ENUM.MALE,
@@ -15,6 +16,8 @@ const valid = {
   school: "",
   parentLastName: "Trần",
   parentFirstName: "Văn Hùng",
+  parentPhone: "",
+  parentEmail: "",
 };
 
 function messageFor(overrides: Record<string, unknown>, field: string) {

@@ -18,14 +18,23 @@ export async function GET(request: Request) {
     return Response.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  const upstream = await fetch(
-    `${API_BASE_URL}/upload/download?key=${encodeURIComponent(key)}`,
-    {
-      headers: { Authorization: authorization },
-      redirect: "follow",
-      cache: "no-store",
-    },
-  );
+  let upstream: Response;
+  try {
+    upstream = await fetch(
+      `${API_BASE_URL}/upload/download?key=${encodeURIComponent(key)}`,
+      {
+        headers: { Authorization: authorization },
+        redirect: "follow",
+        cache: "no-store",
+      },
+    );
+  } catch {
+    // Gateway/file service không phản hồi: trả JSON ổn định, không lộ stack.
+    return Response.json(
+      { message: "File service unavailable" },
+      { status: 502 },
+    );
+  }
 
   if (!upstream.ok || !upstream.body) {
     return new Response(await upstream.text(), {

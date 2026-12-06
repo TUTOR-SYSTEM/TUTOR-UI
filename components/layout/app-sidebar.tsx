@@ -13,7 +13,6 @@ import {
   GraduationCap,
   LogOut,
   Users,
-  UserCog,
   LayoutGrid,
   CalendarDays,
   MessageSquare,
@@ -31,6 +30,7 @@ import { useNotificationActions } from "@/lib/services/notification.service";
 import { useAppShellCopy } from "@/hooks/useAppShellCopy.hook";
 import type { AppShellDictionary } from "@/lib/i18n/app-shell.dictionary";
 import MenuPopover from "@/components/ui/menu-popover.ui";
+import { CHAT_AVAILABLE } from "@/lib/chat/availability";
 import Image from "next/image";
 
 type NavItem = {
@@ -59,7 +59,6 @@ const NAV = {
   fees: { key: "fees", url: "/fees", icon: CreditCard },
   discussions: { key: "discussions", url: "/discussions", icon: MessageSquare },
   aiChat: { key: "aiChat", url: "/ai-chat", icon: Sparkles },
-  users: { key: "users", url: "/users", icon: UserCog },
   reports: { key: "reports", url: "/reports", icon: BarChart3 },
 } satisfies Record<string, NavItem>;
 
@@ -81,7 +80,7 @@ const roleNav: Record<UserRole, NavItem[]> = {
     NAV.discussions,
     NAV.aiChat,
   ],
-  // Admin — trimmed menu: Overview, Tutors, Students.
+  // Admin — Overview, Tutors, Parents, Students, Classes, Reports.
   // (Settings is appended for every role via `navSettings`.)
   ADMIN: [
     NAV.overview,
@@ -89,6 +88,7 @@ const roleNav: Record<UserRole, NavItem[]> = {
     NAV.parents,
     NAV.students,
     NAV.allClasses,
+    NAV.reports,
     NAV.notifications,
   ],
   // Student — no "Students"; "Tuition" is view-only.
@@ -162,12 +162,20 @@ const AppSidebar = () => {
   const role = useCurrentUserRole();
   const { brand, nav, roleLabels, userMenu } = useAppShellCopy();
 
-  const mainItems: NavItem[] = roleNav[role];
+  /* Tin nhắn ẩn khi chat chưa khả dụng (gateway chưa proxy /chat). */
+  const mainItems: NavItem[] = roleNav[role].filter(
+    (item) => CHAT_AVAILABLE || item.key !== "discussions",
+  );
   /* Badge thông báo = số thông báo chưa đọc của người dùng hiện tại. */
   const unreadCount = useNotificationActions().unreadCount.data ?? 0;
 
+  // Trang chấm bài nằm dưới /classes/... nhưng thuộc mục "Bài tập về nhà" (BT-2):
+  // chỉ sáng mục bài tập, không sáng "Lớp học".
+  const isGradingPage = /\/classes\/[^/]+\/sessions\/[^/]+\/submissions\/[^/]+/.test(pathname);
   const renderNavItem = (item: NavItem) => {
-    const active = isItemActive(item.url, pathname);
+    const active = isGradingPage
+      ? item.key === "grades"
+      : isItemActive(item.url, pathname);
     const badgeCount = item.key === "notifications" ? unreadCount : (item.badge ?? 0);
     return (
       <Link

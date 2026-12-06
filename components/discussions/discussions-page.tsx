@@ -13,6 +13,8 @@ import {
   Shield,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button.ui";
+import { Input } from "@/components/ui/input.ui";
 import UsageGuides, {
   type UsageGuideStep,
 } from "@/components/ui/usage-guide.ui";
@@ -286,7 +288,7 @@ const ChatDiscussionsPage = () => {
 
   const sendMessage = () => {
     const text = draft.trim();
-    if (!text || !activeId) return;
+    if (!text || !activeId || !isConnected) return;
 
     sendSocketMessage(text);
     setDraft("");
@@ -375,43 +377,57 @@ const ChatDiscussionsPage = () => {
         <div className="flex w-72 shrink-0 flex-col border-r xl:w-80">
           {/* Tabs */}
           <div className="flex border-b">
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => setActiveTab("conversations")}
               className={cn(
-                "flex-1 px-4 py-2.5 text-sm font-medium transition-colors",
+                "h-auto! flex-1 rounded-none! px-4 py-2.5 text-sm font-medium hover:bg-transparent!",
                 activeTab === "conversations"
                   ? "border-b-2 border-primary text-primary"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               Cuộc trò chuyện
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => setActiveTab("users")}
               className={cn(
-                "flex-1 px-4 py-2.5 text-sm font-medium transition-colors",
+                "h-auto! flex-1 rounded-none! px-4 py-2.5 text-sm font-medium hover:bg-transparent!",
                 activeTab === "users"
                   ? "border-b-2 border-primary text-primary"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               Người dùng
-            </button>
+            </Button>
           </div>
 
           {/* Search */}
           <div className="border-b p-3">
-            <label className="flex h-9 items-center gap-2 rounded-lg border bg-muted/40 px-3 text-sm text-muted-foreground focus-within:ring-1 focus-within:ring-primary">
-              <Search className="size-3.5 shrink-0" />
-              <input
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={activeTab === "conversations" ? "Tìm cuộc trò chuyện..." : "Tìm người dùng..."}
-                className="flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+                placeholder={
+                  activeTab === "conversations"
+                    ? "Tìm cuộc trò chuyện..."
+                    : "Tìm người dùng..."
+                }
+                aria-label={
+                  activeTab === "conversations"
+                    ? "Tìm cuộc trò chuyện"
+                    : "Tìm người dùng"
+                }
+                className="h-9! rounded-lg border-border bg-muted/40 pl-8 text-sm"
               />
-            </label>
+            </div>
           </div>
 
           {/* Content */}
@@ -442,12 +458,13 @@ const ChatDiscussionsPage = () => {
                     : "bg-gray-500";
 
                   return (
-                    <button
+                    <Button
                       key={conv.id}
                       type="button"
+                      variant="ghost"
                       onClick={() => openConversation(conv.id)}
                       className={cn(
-                        "flex w-full items-start gap-3 border-b px-3 py-3.5 text-left transition-colors last:border-b-0 hover:bg-muted/40",
+                        "h-auto! w-full! items-start justify-start gap-3 rounded-none! border-b px-3 py-3.5 text-left font-normal transition-colors last:border-b-0 hover:bg-muted/40",
                         activeId === conv.id && "bg-primary/5 hover:bg-primary/5",
                       )}
                     >
@@ -487,7 +504,7 @@ const ChatDiscussionsPage = () => {
                           </p>
                         )}
                       </div>
-                    </button>
+                    </Button>
                   );
                 })
               )
@@ -504,11 +521,12 @@ const ChatDiscussionsPage = () => {
                 </div>
               ) : (
                 filteredUsers.map((user) => (
-                  <button
+                  <Button
                     key={user.id}
                     type="button"
+                    variant="ghost"
                     onClick={() => handleStartConversation(user.id)}
-                    className="flex w-full items-center gap-3 border-b px-3 py-3 text-left transition-colors last:border-b-0 hover:bg-muted/40"
+                    className="h-auto! w-full! items-center justify-start gap-3 rounded-none! border-b px-3 py-3 text-left font-normal transition-colors last:border-b-0 hover:bg-muted/40"
                   >
                     <Avatar
                       initials={getInitials(user.firstName, user.lastName)}
@@ -535,7 +553,7 @@ const ChatDiscussionsPage = () => {
                         </span>
                       )}
                     </div>
-                  </button>
+                  </Button>
                 ))
               )
             )}
@@ -594,7 +612,7 @@ const ChatDiscussionsPage = () => {
                           )}
                         />
                         <span className="text-xs text-muted-foreground">
-                          {isOnline(otherUserId) ? "Đang hoạt động" : "Offine"}
+                          {isOnline(otherUserId) ? "Đang hoạt động" : "Ngoại tuyến"}
                         </span>
                       </div>
                     )}
@@ -696,24 +714,32 @@ const ChatDiscussionsPage = () => {
                   style={{ maxHeight: "120px", overflowY: "auto" }}
                 />
                 <div className="flex shrink-0 items-center gap-1 pb-0.5">
-                  <button
+                  <Button
                     type="button"
-                    className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="size-8! text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     aria-label="Đính kèm"
                   >
                     <Paperclip className="size-4" />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={sendMessage}
-                    disabled={!draft.trim()}
-                    className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                    disabled={!draft.trim() || !isConnected}
+                    className="size-8! rounded-lg text-primary-foreground transition-opacity hover:opacity-90"
                     aria-label="Gửi"
                   >
                     <Send className="size-4" />
-                  </button>
+                  </Button>
                 </div>
               </div>
+              {!isConnected ? (
+                <p className="mt-1.5 text-center text-[11px] text-destructive">
+                  Mất kết nối… Tin nhắn sẽ không gửi được cho tới khi kết nối
+                  lại.
+                </p>
+              ) : null}
               {activeId && typingUsers.has(activeId) && (
                 <p className="mt-1.5 text-center text-[11px] text-primary">
                   Đang nhập...

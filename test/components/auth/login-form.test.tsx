@@ -64,11 +64,32 @@ describe("LoginForm", () => {
     router.replace.mockReset();
     oauth.startGoogleOAuth.mockReset();
     oauth.startFacebookOAuth.mockReset();
+    vi.mocked(toast.error).mockReset();
+    vi.mocked(toast.success).mockReset();
     useAuthStore.setState(initialAuth, true);
   });
 
   afterEach(() => {
     useAuthStore.setState(initialAuth, true);
+    window.history.replaceState(null, "", "/login");
+  });
+
+  describe("OAuth failure", () => {
+    it("shows a toast and clears the error param after a failed OAuth login", () => {
+      window.history.replaceState(null, "", "/login?error=oauth_failed");
+      render(<LoginForm />);
+
+      expect(toast.error).toHaveBeenCalledWith(t.oauthFailed);
+      expect(window.location.search).toBe("");
+    });
+
+    it("ignores unknown error params", () => {
+      window.history.replaceState(null, "", "/login?error=other");
+      render(<LoginForm />);
+
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(window.location.search).toBe("?error=other");
+    });
   });
 
   describe("rendering", () => {

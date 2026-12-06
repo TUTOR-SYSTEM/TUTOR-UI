@@ -12,12 +12,14 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import {
-  AlertCircle,
   ArrowUpRight,
   BookOpen,
   CalendarDays,
+  ClipboardCheck,
+  ClipboardList,
+  GraduationCap,
+  UserCheck,
   Users,
-  Wallet,
 } from "lucide-react";
 
 import { useDashboardActions } from "@/lib/services/dashboard.service";
@@ -26,6 +28,7 @@ import { useDashboardCopy } from "@/hooks/useDashboardCopy.hook";
 import type { DashboardDictionary } from "@/lib/i18n/dashboard.dictionary";
 import type {
   DashboardMonthly,
+  DashboardUserStats,
   DashboardNotification,
   DashboardNotificationType,
   DashboardScheduleItem,
@@ -43,6 +46,8 @@ function getGreeting(labels: DashboardDictionary["greeting"]) {
 }
 
 function formatMillions(n: number, suffix: string) {
+  // Dưới 1 triệu hiển thị đủ số (tránh "0tr" khi doanh thu nhỏ nhưng khác 0).
+  if (n > 0 && n < 1_000_000) return n.toLocaleString("vi-VN", { maximumFractionDigits: 0 }) + "đ";
   return `${(n / 1_000_000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}${suffix}`;
 }
 
@@ -70,66 +75,110 @@ type StatCard = {
   accent?: boolean;
 };
 
+/* Thẻ thống kê theo role: ADMIN = user toàn hệ thống; TUTOR = học sinh/lớp/buổi/bài chờ chấm;
+   STUDENT = lớp/buổi/bài tập; PARENT = các con và dữ liệu của con. */
 function buildStats(
   stats: DashboardStats,
-  isStudent: boolean,
+  role: string,
+  users: DashboardUserStats | null,
   copy: DashboardDictionary,
 ): StatCard[] {
-  if (isStudent) {
+  const sessionsCard: StatCard = {
+    label: copy.stats.sessionsThisWeek,
+    value: String(stats.sessionsThisWeek),
+    sub: `${stats.sessionsCompletedThisWeek} ${copy.stats.completedSuffix}`,
+    icon: CalendarDays,
+  };
+
+  if (role === "ADMIN") {
     return [
       {
-        label: copy.stats.classesLearning,
+        label: copy.stats.totalUsers,
+        value: String(users?.total ?? 0),
+        sub: `${users?.newThisMonth ?? 0} ${copy.stats.newUsersThisMonth}`,
+        icon: UserCheck,
+      },
+      {
+        label: copy.stats.tutorsCount,
+        value: String(users?.byRole.TUTOR ?? 0),
+        icon: GraduationCap,
+      },
+      {
+        label: copy.stats.studentsCount,
+        value: String(users?.byRole.STUDENT ?? 0),
+        icon: Users,
+      },
+      {
+        label: copy.stats.classesAll,
         value: String(stats.classesCount),
         icon: BookOpen,
       },
+    ];
+  }
+
+  if (role === "TUTOR") {
+    return [
       {
-        label: copy.stats.sessionsThisWeek,
-        value: String(stats.sessionsThisWeek),
-        sub: `${stats.sessionsCompletedThisWeek} ${copy.stats.completedSuffix}`,
-        icon: CalendarDays,
+        label: copy.stats.managedStudents,
+        value: String(stats.studentsCount),
+        icon: Users,
       },
       {
-        label: copy.stats.unpaidTuition,
-        value: formatMillions(
-          stats.unpaidTuitionAmount,
-          copy.units.millionsSuffix,
-        ),
-        icon: Wallet,
-        accent: true,
+        label: copy.stats.classesTeaching,
+        value: String(stats.classesCount),
+        icon: BookOpen,
       },
+      sessionsCard,
       {
-        label: copy.stats.overdueTuition,
-        value: String(stats.overdueTuitionCount),
-        sub:
-          stats.overdueTuitionCount > 0
-            ? copy.stats.overdueNeedsPayment
-            : copy.stats.overdueNone,
-        icon: AlertCircle,
+        label: copy.stats.assignmentsToGrade,
+        value: String(stats.assignmentsToGrade),
+        icon: ClipboardCheck,
+        accent: stats.assignmentsToGrade > 0,
       },
     ];
   }
+
+  if (role === "PARENT") {
+    return [
+      {
+        label: copy.stats.childrenCount,
+        value: String(stats.childrenCount),
+        icon: Users,
+      },
+      {
+        label: copy.stats.classesOfChildren,
+        value: String(stats.classesCount),
+        icon: BookOpen,
+      },
+      sessionsCard,
+      {
+        label: copy.stats.assignmentsPending,
+        value: String(stats.assignmentsPending),
+        sub: `${stats.assignmentsGraded} ${copy.stats.assignmentsGraded}`,
+        icon: ClipboardList,
+        accent: stats.assignmentsPending > 0,
+      },
+    ];
+  }
+
+  // STUDENT
   return [
     {
-      label: copy.stats.classesTeaching,
+      label: copy.stats.classesLearning,
       value: String(stats.classesCount),
       icon: BookOpen,
     },
+    sessionsCard,
     {
-      label: copy.stats.studentsCount,
-      value: String(stats.studentsCount),
-      icon: Users,
+      label: copy.stats.assignmentsPending,
+      value: String(stats.assignmentsPending),
+      icon: ClipboardList,
+      accent: stats.assignmentsPending > 0,
     },
     {
-      label: copy.stats.sessionsThisWeek,
-      value: String(stats.sessionsThisWeek),
-      sub: `${stats.sessionsCompletedThisWeek} ${copy.stats.completedSuffix}`,
-      icon: CalendarDays,
-    },
-    {
-      label: copy.stats.revenueThisMonth,
-      value: formatMillions(stats.revenueThisMonth, copy.units.millionsSuffix),
-      icon: Wallet,
-      accent: true,
+      label: copy.stats.assignmentsGraded,
+      value: String(stats.assignmentsGraded),
+      icon: ClipboardCheck,
     },
   ];
 }
@@ -137,7 +186,10 @@ function buildStats(
 /* ─── component ─── */
 export default function HomePage() {
   const role = useCurrentUserRole();
-  const isStudent = role === "STUDENT";
+  /* Lịch/banner "học" cho STUDENT và PARENT (lớp của mình/của con); "dạy" cho TUTOR/ADMIN. */
+  const isLearnerView = role === "STUDENT" || role === "PARENT";
+  /* Biểu đồ doanh thu chỉ có nghĩa với ADMIN/TUTOR. */
+  const showRevenueChart = role === "ADMIN" || role === "TUTOR";
   const copy = useDashboardCopy();
 
   const { data, isLoading, isError } = useDashboardActions().overview;
@@ -150,7 +202,7 @@ export default function HomePage() {
     year: "numeric",
   });
 
-  const stats = data ? buildStats(data.stats, isStudent, copy) : [];
+  const stats = data ? buildStats(data.stats, role ?? "", data.users, copy) : [];
   const schedule = data?.todaySchedule ?? [];
   const notifications = data?.recentNotifications ?? [];
   const monthly = data?.monthly ?? [];
@@ -198,11 +250,11 @@ export default function HomePage() {
               ? copy.banner.loading
               : schedule.length > 0
                 ? `${copy.banner.hasSessionsPrefix} ${schedule.length} ${
-                    isStudent
+                    isLearnerView
                       ? copy.banner.hasSessionsSuffixStudent
                       : copy.banner.hasSessionsSuffixTutor
                   }`
-                : isStudent
+                : isLearnerView
                   ? copy.banner.noSessionsStudent
                   : copy.banner.noSessionsTutor}
           </p>
@@ -270,7 +322,7 @@ export default function HomePage() {
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h3 className="font-semibold text-foreground">
-              {isStudent
+              {isLearnerView
                 ? copy.schedule.titleStudent
                 : copy.schedule.titleTutor}
             </h3>
@@ -411,7 +463,7 @@ export default function HomePage() {
       </div>
 
       {/* ── Revenue chart ── */}
-      {!isStudent && (
+      {showRevenueChart && (
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="flex items-start justify-between border-b border-border-light px-5 py-4">
             <div>

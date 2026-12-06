@@ -11,14 +11,13 @@ import {
   PlayCircle,
 } from "lucide-react";
 
-import { useSessionActions } from "@/lib/services/session.service";
+import { useAllSessions } from "@/lib/services/session.service";
 import { getErrorMessage } from "@/lib/axios";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button.ui";
 import { useStudentSessionsCopy } from "@/hooks/useStudentSessionsCopy.hook";
 import {
   fmtDateTime,
-  SESSION_STATUS_META,
   StatusBadge,
 } from "./session-shared";
 import type {
@@ -29,6 +28,7 @@ import { DataTable, type DataTableColumn } from "../ui";
 import UsageGuides, {
   type UsageGuideStep,
 } from "@/components/ui/usage-guide.ui";
+import { useSessionStatusMeta } from "@/hooks/useSessionStatusMeta.hook";
 
 type FilterKey = "ALL" | SessionStatus;
 
@@ -114,6 +114,7 @@ const StatCard = ({
 );
 
 export const StudentSessionsPage = () => {
+  const { sessionMeta: SESSION_STATUS_META } = useSessionStatusMeta();
   const copy = useStudentSessionsCopy();
   const router = useRouter();
   const [filter, setFilter] = useState<FilterKey>("ALL");
@@ -128,11 +129,12 @@ export const StudentSessionsPage = () => {
     [copy],
   );
 
+  // Lấy toàn bộ buổi học (mọi trang) để thống kê và lọc không bị cắt ở 10 bản ghi đầu.
   const {
     data: students,
     isLoading,
     error,
-  } = useSessionActions({ list: { page: 1, limit: 10 } }).list;
+  } = useAllSessions();
 
   const sessions = useMemo<StudentSessionListItem[]>(() => {
     return students?.sessions ?? [];
@@ -222,7 +224,7 @@ export const StudentSessionsPage = () => {
         ),
       },
     ],
-    [copy, router],
+    [copy, router, SESSION_STATUS_META],
   );
 
   return (

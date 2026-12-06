@@ -1,5 +1,6 @@
 "use client";
 
+import { useParentPortalActions } from "@/lib/services/parent-portal.service";
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,8 +33,6 @@ import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { StagedFileRow } from "../components/staged-file-row";
 import {
   DownloadFileRow,
-  EXERCISE_STATUS_META,
-  SESSION_STATUS_META,
   StatusBadge,
   fmtDate,
   fmtDateTime,
@@ -46,6 +45,8 @@ import type {
   UploadResult,
 } from "@/types";
 import { canUploadFiles, pickUploadFiles } from "@/lib/upload-policy";
+import { useSessionWatchCopy } from "@/hooks/useSessionWatchCopy.hook";
+import { useSessionStatusMeta } from "@/hooks/useSessionStatusMeta.hook";
 
 type SessionDetailWatchPageProps = { classId: string; sessionId: string };
 
@@ -80,7 +81,9 @@ export const SessionDetailWatchPage = ({
   classId,
   sessionId,
 }: SessionDetailWatchPageProps) => {
+  const { sessionMeta: SESSION_STATUS_META, exerciseMeta: EXERCISE_STATUS_META } = useSessionStatusMeta();
   const queryClient = useQueryClient();
+  const copy = useSessionWatchCopy();
   const role = useCurrentUserRole();
   const isParent = role === "PARENT";
   const isStudent = role === "STUDENT";
@@ -119,11 +122,20 @@ export const SessionDetailWatchPage = ({
     [studentsRaw],
   );
 
+  // Con của phụ huynh (nguồn chung với học phí/bài tập: GET /students/my-children).
+  const { children: myChildren } = useParentPortalActions({
+    childrenEnabled: role === "PARENT",
+  });
+  const childIdSet = useMemo(
+    () => new Set((myChildren.data ?? []).map((c) => c.id)),
+    [myChildren.data],
+  );
+
   // whose submission to load: student → self, parent → their child in this class
   const submissionStudentId = useMemo(() => {
     if (isStudent) return viewerId;
     if (isParent)
-      return students.find((s) => s.parent?.id === viewerId)?.id ?? null;
+      return students.find((s) => childIdSet.has(s.id))?.id ?? null;
     return null;
   }, [isStudent, isParent, viewerId, students]);
 
@@ -159,9 +171,9 @@ export const SessionDetailWatchPage = ({
         uploaded.push({ name: file.name, url: result.url, key: result.key });
       }
       setStaged((prev) => [...prev, ...uploaded]);
-      toast.success(`Đã tải lên ${uploaded.length} tệp`);
+      toast.success(copy.uploadedFiles(uploaded.length));
     } catch (err) {
-      toast.error(getErrorMessage(err, "Tải tệp thất bại"));
+      toast.error(getErrorMessage(err, copy.uploadFailed));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -174,11 +186,11 @@ export const SessionDetailWatchPage = ({
   /* ── Submit (create or re-submit) ── */
   const handleSubmit = useCallback(async () => {
     if (staged.length === 0) {
-      toast.error("Vui lòng tải lên ít nhất một tệp bài làm");
+      toast.error(copy.needFile);
       return;
     }
     if (!viewerId || !tutorId) {
-      toast.error("Thiếu thông tin học sinh hoặc gia sư");
+      toast.error(copy.missingInfo);
       return;
     }
     setSubmitting(true);
@@ -196,12 +208,12 @@ export const SessionDetailWatchPage = ({
           exerciseUrls: staged,
         });
       }
-      toast.success("Đã nộp bài thành công");
+      toast.success(copy.submitSuccess);
       setStaged([]);
       setResubmitOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["exercises"] });
     } catch (err) {
-      toast.error(getErrorMessage(err, "Nộp bài thất bại"));
+      toast.error(getErrorMessage(err, copy.submitFailed));
     } finally {
       setSubmitting(false);
     }
@@ -221,13 +233,13 @@ export const SessionDetailWatchPage = ({
       <div className="flex flex-col items-center justify-center py-32 text-center">
         <XCircle className="size-10 text-red-500" />
         <p className="mt-3 text-sm font-medium text-muted-foreground">
-          {getErrorMessage(sessionError) || "Không thể tải thông tin buổi học"}
+          {getErrorMessage(sessionError) || copy.loadFallback}
         </p>
         <Link
           href={`/classes/${classId}`}
           className="mt-4 text-sm font-medium text-primary transition-opacity hover:opacity-75"
         >
-          Quay lại lớp học
+          {copy.backToClass}
         </Link>
       </div>
     );
@@ -253,7 +265,7 @@ export const SessionDetailWatchPage = ({
         </Link>
         <ChevronRight className="size-3.5" />
         <span className="font-medium text-foreground">
-          Buổi {session.sessionNumber}
+          {copy.sessionLabel} {session.sessionNumber}
         </span>
       </nav>
 
@@ -270,12 +282,12 @@ export const SessionDetailWatchPage = ({
             {meta.label}
           </span>
           <span className="rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-medium">
-            Buổi {String(session.sessionNumber).padStart(2, "0")}
+            {copy.sessionLabel} {String(session.sessionNumber).padStart(2, "0")}
           </span>
         </div>
 
         <h1 className="mt-3 text-2xl font-bold text-white">
-          {session.title || `Buổi học ${session.sessionNumber}`}
+          {session.title || copy.sessionTitleFallback(session.sessionNumber)}
         </h1>
         {session.description && (
           <p className="mt-1.5 max-w-2xl text-sm text-white/80">
@@ -289,7 +301,7 @@ export const SessionDetailWatchPage = ({
           </div>
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wide text-white/70">
-              Lớp học
+              {copy.classLabel}
             </p>
             <p className="text-sm font-semibold">
               {session.class.name}{" "}
@@ -302,13 +314,13 @@ export const SessionDetailWatchPage = ({
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl bg-white/10 px-4 py-3">
-            <p className="text-[11px] text-white/70">Ngày học</p>
+            <p className="text-[11px] text-white/70">{copy.dateLabel}</p>
             <p className="mt-1 text-sm font-semibold">
               {fmtDate(session.startAt)}
             </p>
           </div>
           <div className="rounded-xl bg-white/10 px-4 py-3">
-            <p className="text-[11px] text-white/70">Giờ học</p>
+            <p className="text-[11px] text-white/70">{copy.timeSessionLabel}</p>
             <p className="mt-1 text-sm font-semibold">
               {fmtTime(session.startAt)
                 ? `${fmtTime(session.startAt)} – ${fmtTime(session.endAt)}`
@@ -316,15 +328,15 @@ export const SessionDetailWatchPage = ({
             </p>
           </div>
           <div className="rounded-xl bg-white/10 px-4 py-3">
-            <p className="text-[11px] text-white/70">Địa điểm</p>
+            <p className="text-[11px] text-white/70">{copy.locationLabel}</p>
             <p className="mt-1 truncate text-sm font-semibold">
               {session.location || "—"}
             </p>
           </div>
           <div className="rounded-xl bg-white/10 px-4 py-3">
-            <p className="text-[11px] text-white/70">Bài giảng</p>
+            <p className="text-[11px] text-white/70">{copy.lessonTag}</p>
             <p className="mt-1 truncate text-sm font-semibold">
-              {session.lesson?.title || "Chưa gắn bài giảng"}
+              {session.lesson?.title || copy.noLesson}
             </p>
           </div>
         </div>
@@ -332,19 +344,19 @@ export const SessionDetailWatchPage = ({
 
       <div className="grid gap-5">
         {/* Materials */}
-        <SectionCard title="Tài liệu bài giảng" icon={FileText}>
+        <SectionCard title={copy.lessonMaterials} icon={FileText}>
           {session.theoryUrls.length === 0 &&
           session.exerciseUrls.length === 0 &&
           !exercisesLocked ? (
             <p className="text-sm text-muted-foreground">
-              Chưa có tài liệu cho buổi học này.
+              {copy.noMaterials}
             </p>
           ) : (
             <div className="space-y-4">
               {session.theoryUrls.length > 0 && (
                 <div>
                   <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Lý thuyết
+                    {copy.theory}
                   </p>
                   <div className="space-y-2">
                     {session.theoryUrls.map((f) => (
@@ -356,18 +368,18 @@ export const SessionDetailWatchPage = ({
               {exercisesLocked ? (
                 <div>
                   <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Đề bài / bài tập
+                    {copy.exerciseLabel}
                   </p>
                   <p className="flex items-center gap-1.5 rounded-lg border border-dashed border-border/70 bg-muted/20 px-3 py-2.5 text-sm text-muted-foreground">
                     <Lock className="size-4 shrink-0" />
-                    Bài tập sẽ hiển thị sau khi buổi học kết thúc.
+                    {copy.exerciseLater}
                   </p>
                 </div>
               ) : (
                 session.exerciseUrls.length > 0 && (
                   <div>
                     <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      Đề bài / bài tập
+                      {copy.exerciseLabel}
                     </p>
                     <div className="space-y-2">
                       {session.exerciseUrls.map((f) => (
@@ -383,17 +395,17 @@ export const SessionDetailWatchPage = ({
 
         {/* Grade result (once graded) */}
         {submission?.status === "GRADED" && (
-          <SectionCard title="Kết quả chấm bài" icon={ClipboardCheck}>
+          <SectionCard title={copy.resultTitle} icon={ClipboardCheck}>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div className="flex size-20 shrink-0 flex-col items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
                 <span className="text-3xl font-bold tabular-nums leading-none">
                   {submission.score ?? "—"}
                 </span>
-                <span className="mt-0.5 text-[10px] uppercase">/ 10 điểm</span>
+                <span className="mt-0.5 text-[10px] uppercase">{copy.scoreOutOf10}</span>
               </div>
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 className="size-4" /> Gia sư đã chấm điểm
+                  <CheckCircle2 className="size-4" /> {copy.gradedByTutor}
                   {submission.gradedAt && (
                     <span className="font-normal text-muted-foreground">
                       · {fmtDateTime(submission.gradedAt)}
@@ -402,10 +414,10 @@ export const SessionDetailWatchPage = ({
                 </p>
                 <div className="mt-2 rounded-lg border border-border/60 bg-muted/30 p-3">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                    <MessageSquareText className="size-3.5" /> Nhận xét
+                    <MessageSquareText className="size-3.5" /> {copy.commentLabel}
                   </p>
                   <p className="mt-1 text-sm">
-                    {submission.comment?.trim() || "Không có nhận xét."}
+                    {submission.comment?.trim() || copy.noComment}
                   </p>
                 </div>
               </div>
@@ -415,7 +427,7 @@ export const SessionDetailWatchPage = ({
 
         {/* Submission — student submits, parent views read-only */}
         <SectionCard
-          title={isParent ? "Bài làm của học sinh" : "Bài làm của tôi"}
+          title={isParent ? copy.submissionTitleParent : copy.submissionTitleSelf}
           icon={Send}
           action={
             submission ? (
@@ -433,7 +445,7 @@ export const SessionDetailWatchPage = ({
         >
           {exerciseLoading ? (
             <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Đang tải bài nộp…
+              <Loader2 className="size-4 animate-spin" /> {copy.loadingSubmission}
             </div>
           ) : (
             <div className="space-y-4">
@@ -441,7 +453,7 @@ export const SessionDetailWatchPage = ({
               {submission && submission.exerciseUrls.length > 0 && (
                 <div>
                   <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Đã nộp · {fmtDateTime(submission.updatedAt)}
+                    {copy.submittedPrefix} · {fmtDateTime(submission.updatedAt)}
                   </p>
                   <div className="space-y-2">
                     {submission.exerciseUrls.map((f) => (
@@ -457,12 +469,12 @@ export const SessionDetailWatchPage = ({
                         className="mt-3 w-auto!"
                         onClick={() => setResubmitOpen(true)}
                       >
-                        <Upload className="size-4" /> Nộp lại bài
+                        <Upload className="size-4" /> {copy.resubmit}
                       </Button>
                     )}
                   {submission.status === "GRADED" && (
                     <p className="mt-3 text-xs text-muted-foreground">
-                      Bài đã được chấm điểm — không thể nộp lại.
+                      {copy.gradedLocked}
                     </p>
                   )}
                 </div>
@@ -473,7 +485,7 @@ export const SessionDetailWatchPage = ({
                 <div className="space-y-3">
                   {submission && (
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      Nộp lại — tải tệp mới
+                      {copy.resubmitNewFiles}
                     </p>
                   )}
                   <label
@@ -496,10 +508,10 @@ export const SessionDetailWatchPage = ({
                       <Upload className="size-6 text-muted-foreground" />
                     )}
                     <span className="text-sm font-medium">
-                      {uploading ? "Đang tải lên…" : "Chọn tệp bài làm để tải lên"}
+                      {uploading ? copy.uploading : copy.pickFiles}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      Có thể chọn nhiều tệp (ảnh, PDF, tài liệu…)
+                      {copy.multiHint}
                     </span>
                   </label>
 
@@ -532,7 +544,7 @@ export const SessionDetailWatchPage = ({
                       disabled={staged.length === 0 || uploading}
                     >
                       <Send className="size-4" />
-                      {submission ? "Nộp lại bài" : "Nộp bài"}
+                      {submission ? copy.resubmit : copy.submit}
                     </Button>
                     {submission && resubmitOpen && (
                       <Button
@@ -542,7 +554,7 @@ export const SessionDetailWatchPage = ({
                           setStaged([]);
                         }}
                       >
-                        Hủy
+                        {copy.cancel}
                       </Button>
                     )}
                   </div>
@@ -551,15 +563,15 @@ export const SessionDetailWatchPage = ({
 
               {isStudent && !submission && !canSubmit && (
                 <p className="text-sm text-muted-foreground">
-                  Buổi học đã hủy — không thể nộp bài.
+                  {copy.sessionCancelled}
                 </p>
               )}
 
               {isParent && !submission && (
                 <p className="text-sm text-muted-foreground">
                   {submissionStudentId
-                    ? "Học sinh chưa nộp bài cho buổi học này."
-                    : "Không tìm thấy học sinh tương ứng trong lớp này."}
+                    ? copy.notSubmittedYet
+                    : copy.noStudentMatch}
                 </p>
               )}
             </div>

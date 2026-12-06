@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { getErrorMessage } from "@/lib/axios";
-import type { TuitionRecord, TuitionStatus } from "@/types";
+import type { TuitionRecord } from "@/types";
 import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
 import { Select, type SelectOption } from "@/components/ui/select.ui";
@@ -31,11 +31,20 @@ import { Pagination } from "@/components/ui/pagination.ui";
 /* ─── Types ─── */
 type FeeStatus = "paid" | "unpaid" | "overdue";
 
-const STATUS_TO_DISPLAY: Record<TuitionStatus, FeeStatus> = {
-  PAID: "paid",
-  UNPAID: "unpaid",
-  OVERDUE: "overdue",
-};
+/**
+ * Trạng thái hiển thị thực tế: UNPAID đã qua hạn đóng được coi là "Quá hạn" ở
+ * mọi nơi (thẻ thống kê, tab lọc, badge bảng) để các con số khớp nhau.
+ */
+function effectiveStatus(t: TuitionRecord): FeeStatus {
+  if (t.status === "PAID") return "paid";
+  if (t.status === "OVERDUE") return "overdue";
+  if (t.dueDate) {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    if (new Date(t.dueDate) < startOfToday) return "overdue";
+  }
+  return "unpaid";
+}
 
 type StatusFilter = "all" | FeeStatus;
 
@@ -83,9 +92,15 @@ const AVATAR_COLORS = [
 ];
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-/** Current year and the 3 years before it (was a hard-coded 2024–2027 range). */
+/** Năm hiện tại ± vài năm — có cả năm sau để lọc/tạo hóa đơn cho kỳ tới. */
 const CURRENT_YEAR = new Date().getFullYear();
-const YEARS = [CURRENT_YEAR - 3, CURRENT_YEAR - 2, CURRENT_YEAR - 1, CURRENT_YEAR];
+const YEARS = [
+  CURRENT_YEAR - 3,
+  CURRENT_YEAR - 2,
+  CURRENT_YEAR - 1,
+  CURRENT_YEAR,
+  CURRENT_YEAR + 1,
+];
 const PAGE_SIZE = 5;
 
 const moneyFmt = (v: number) => v.toLocaleString("vi-VN") + " đ";
@@ -155,12 +170,15 @@ export const TuitionsBoard = ({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [page, setPage] = useState(1);
 
-  /* Records without a due date aren't tied to any period, so they always show. */
+  /*
+   * Hóa đơn không có `dueDate` không thuộc kỳ nào nên chỉ hiện khi chọn "Tất cả"
+   * — trước đây chúng luôn lọt qua bộ lọc tháng, làm số liệu từng tháng bị cộng dồn.
+   */
   const periodTuitions = useMemo(
     () =>
       tuitions.filter((t) => {
         if (month === 0) return true;
-        if (!t.dueDate) return true;
+        if (!t.dueDate) return false;
         const d = new Date(t.dueDate);
         return d.getMonth() + 1 === month && d.getFullYear() === year;
       }),
@@ -170,7 +188,7 @@ export const TuitionsBoard = ({
   const filtered = useMemo(() => {
     let list = periodTuitions;
     if (statusFilter !== "all") {
-      list = list.filter((t) => STATUS_TO_DISPLAY[t.status] === statusFilter);
+      list = list.filter((t) => effectiveStatus(t) === statusFilter);
     }
     if (search.trim()) {
       const q = search.trim().toLowerCase();
@@ -191,19 +209,12 @@ export const TuitionsBoard = ({
   );
 
   const stats = useMemo(() => {
-    const paid = periodTuitions.filter((t) => t.status === "PAID");
-    /* Quá hạn = đã qua hạn đóng mà chưa thanh toán (hóa đơn không có hạn đóng không tính). */
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    const isOverdue = (t: (typeof periodTuitions)[number]) =>
-      t.status === "OVERDUE" ||
-      (t.status === "UNPAID" &&
-        !!t.dueDate &&
-        new Date(t.dueDate) < startOfToday);
-    const overdue = periodTuitions.filter(isOverdue);
-    const unpaid = periodTuitions.filter(
-      (t) => t.status === "UNPAID" && !isOverdue(t),
-    );
+    /* Dùng chung `effectiveStatus` với tab lọc/badge để số thẻ khớp số tab. */
+    const byStatus = (status: FeeStatus) =>
+      periodTuitions.filter((t) => effectiveStatus(t) === status);
+    const paid = byStatus("paid");
+    const overdue = byStatus("overdue");
+    const unpaid = byStatus("unpaid");
     const total = periodTuitions.reduce((s, t) => s + Number(t.amount), 0);
     const collected = paid.reduce((s, t) => s + Number(t.amount), 0);
     return {
@@ -237,16 +248,18 @@ export const TuitionsBoard = ({
             className="w-32"
           />
 
-          {/* Year selector */}
-          <Select
-            value={String(year)}
-            onValueChange={(v) => {
-              setYear(Number(v));
-              setPage(1);
-            }}
-            options={YEAR_OPTIONS}
-            className="w-24"
-          />
+          {/* Year selector — chỉ có ý nghĩa khi đang lọc theo một tháng cụ thể. */}
+          {month !== 0 && (
+            <Select
+              value={String(year)}
+              onValueChange={(v) => {
+                setYear(Number(v));
+                setPage(1);
+              }}
+              options={YEAR_OPTIONS}
+              className="w-24"
+            />
+          )}
         </div>
 
         <div className="flex items-center gap-3">
@@ -397,11 +410,6 @@ export const TuitionsBoard = ({
               );
             })}
           </div>
-
-          <span className="flex items-center gap-1.5 rounded-lg border border-[#E7EEEC] dark:border-border px-3 py-1.5 text-sm text-[#16302b] dark:text-foreground">
-            <Calendar className="size-3.5 text-[#9AAEA9] dark:text-muted-foreground" />
-            {month === 0 ? "Tất cả tháng" : `Tháng ${month} · ${year}`}
-          </span>
         </div>
 
         {/* Table */}
@@ -446,7 +454,7 @@ export const TuitionsBoard = ({
             ) : (
               <>
                 {paged.map((fee, i) => {
-                  const displayStatus = STATUS_TO_DISPLAY[fee.status];
+                  const displayStatus = effectiveStatus(fee);
                   const badge = STATUS_BADGE[displayStatus];
                   const name =
                     currentPersonName(fee.student.firstName, fee.student.lastName).trim();

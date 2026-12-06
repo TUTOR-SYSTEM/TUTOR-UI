@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { useAuth } from "@/components/providers/auth.provider";
+import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { useAuthStore } from "@/zustand/auth.store";
 import { useCurrentUserRoleOrNull } from "@/hooks/useCurrentUserRole";
 import { ROLE_HOME } from "@/lib/rbac/roles";
@@ -24,6 +25,7 @@ export function MustChangePasswordGuard({
   const pathname = usePathname();
   const router = useRouter();
   const { user, accessToken } = useAuth();
+  const { shared } = useAuthCopy();
   // Profile có thể chưa tải được khi còn phải đổi mật khẩu (API profile bị chặn), nên cờ riêng cũng được xét.
   const mustChangeRequired = useAuthStore((s) => s.mustChangePasswordRequired);
   const role = useCurrentUserRoleOrNull();
@@ -50,7 +52,7 @@ export function MustChangePasswordGuard({
         role="status"
         aria-live="polite"
       >
-        <span className="sr-only">Redirecting…</span>
+        <span className="sr-only">{shared.redirecting}</span>
         <span className="size-6 animate-spin rounded-full border-2 border-muted border-t-primary" />
       </div>
     );

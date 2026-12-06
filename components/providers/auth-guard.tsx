@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/components/providers/auth.provider";
+import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 
 /**
  * Protects the authenticated `(app)` route group.
@@ -18,6 +19,7 @@ import { useAuth } from "@/components/providers/auth.provider";
 export const AuthGuard = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
   const { accessToken, isAuthReady } = useAuth();
+  const { shared } = useAuthCopy();
 
   useEffect(() => {
     if (isAuthReady && !accessToken) {
@@ -32,7 +34,7 @@ export const AuthGuard = ({ children }: { children: React.ReactNode }) => {
         role="status"
         aria-live="polite"
       >
-        <span className="sr-only">Checking your session…</span>
+        <span className="sr-only">{shared.checkingSession}</span>
         <span className="size-6 animate-spin rounded-full border-2 border-muted border-t-primary" />
       </div>
     );

@@ -1,5 +1,6 @@
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
-import { useGet, usePost, usePut, useDelete } from "@/lib/axios/query";
+import { useGet, useGetAll, usePost, usePut, useDelete } from "@/lib/axios/query";
+import { useMemo } from "react";
 import type { UseQueryOptions } from "@tanstack/react-query";
 import type {
   ApiResponse,
@@ -15,6 +16,26 @@ import type {
 // ─── Query keys ──────────────────────────────────────────────────────────────
 
 export const TUITIONS_QUERY_KEY = ["tuitions"] as const;
+
+/** Toàn bộ học phí (mọi trang); giữ nguyên hình dạng `TuitionsResponse`. */
+export function useAllTuitions(enabled = true) {
+  const all = useGetAll<TuitionRecord, TuitionsResponse>(
+    [...TUITIONS_QUERY_KEY, "all"],
+    "/tuitions",
+    { pick: (p) => p.tuitions, enabled },
+  );
+  const data = useMemo<TuitionsResponse | undefined>(
+    () =>
+      all.data
+        ? {
+            tuitions: all.data,
+            pagination: { total: all.data.length, page: 1, limit: all.data.length, totalPages: 1 },
+          }
+        : undefined,
+    [all.data],
+  );
+  return { ...all, data };
+}
 
 // ─── Actions ─────────────────────────────────────────────────────────────────
 

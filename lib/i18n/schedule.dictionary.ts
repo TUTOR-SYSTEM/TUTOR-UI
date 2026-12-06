@@ -22,6 +22,16 @@ export type ScheduleDictionary = {
   dayHeaders: string[];
   dayShortHeaders: string[];
   dayLabels: Record<string, string>;
+  unknownClass: string;
+  popover: {
+    statusLabel: string;
+    timeLabel: string;
+    sessionLabel: string;
+    locationLabel: string;
+    subjectLabel: string;
+  };
+  sessionFallback: (n: number) => string;
+  daySessionCount: (n: number) => string;
   hoverCard: {
     weeklyPrefix: string;
     onlineLabel: string;
@@ -43,6 +53,12 @@ export type ScheduleDictionary = {
     submitEdit: string;
     classLabel: string;
     classPlaceholder: string;
+    classLockedHint: string;
+    titleLabel: string;
+    titlePlaceholder: string;
+    dateLabel: string;
+    descriptionLabel: string;
+    descriptionPlaceholder: string;
     dayLabel: string;
     dayPlaceholder: string;
     startTimeLabel: string;
@@ -57,10 +73,42 @@ export type ScheduleDictionary = {
     toastEditSuccess: string;
     toastEditError: string;
     errClassRequired: string;
+    errDateRequired: string;
     errDayRequired: string;
     errStartTimeRequired: string;
     errEndTimeRequired: string;
     errEndTimeAfterStart: string;
+  };
+  createSession: {
+    title: string;
+    subtitle: string;
+    lessonLabel: string;
+    noLesson: string;
+    lessonLoading: string;
+    lessonMaterialsSummary: (theory: number, exercise: number) => string;
+    titleLabel: string;
+    titlePlaceholder: string;
+    dateLabel: string;
+    startTimeLabel: string;
+    endTimeLabel: string;
+    locationLabel: string;
+    locationPlaceholder: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    submit: string;
+    submitting: string;
+    cancel: string;
+    toastSuccess: string;
+    toastError: string;
+    lessonLoadingError: string;
+    titleOrLessonError: string;
+    dateRequired: string;
+    startTimeRequired: string;
+    endTimeRequired: string;
+    endAfterStart: string;
+    offScheduleTitle: string;
+    offScheduleDescription: string;
+    offScheduleConfirm: string;
   };
   deleteDialog: {
     title: string;
@@ -114,6 +162,16 @@ const vi: ScheduleDictionary = {
     SATURDAY: "Thứ 7",
     SUNDAY: "Chủ nhật",
   },
+  unknownClass: "Không rõ lớp",
+  popover: {
+    statusLabel: "Trạng thái",
+    timeLabel: "Thời gian",
+    sessionLabel: "Buổi học",
+    locationLabel: "Địa điểm",
+    subjectLabel: "Môn",
+  },
+  sessionFallback: (n) => `Buổi ${n}`,
+  daySessionCount: (n) => `${n} buổi học`,
   hoverCard: {
     weeklyPrefix: "Hàng tuần vào",
     onlineLabel: "Học online",
@@ -135,6 +193,12 @@ const vi: ScheduleDictionary = {
     submitEdit: "Lưu thay đổi",
     classLabel: "Lớp học",
     classPlaceholder: "Chọn lớp học...",
+    classLockedHint: "Không thể đổi lớp khi chỉnh sửa buổi học.",
+    titleLabel: "Tiêu đề buổi học",
+    titlePlaceholder: "VD: Buổi 3 – Ôn tập chương 1",
+    dateLabel: "Ngày học",
+    descriptionLabel: "Mô tả",
+    descriptionPlaceholder: "Mô tả ngắn về buổi học...",
     dayLabel: "Thứ trong tuần",
     dayPlaceholder: "Chọn ngày...",
     startTimeLabel: "Giờ bắt đầu",
@@ -149,10 +213,44 @@ const vi: ScheduleDictionary = {
     toastEditSuccess: "Cập nhật lịch học thành công!",
     toastEditError: "Cập nhật lịch học thất bại",
     errClassRequired: "Vui lòng chọn lớp học",
+    errDateRequired: "Vui lòng chọn ngày học",
     errDayRequired: "Vui lòng chọn thứ trong tuần",
     errStartTimeRequired: "Vui lòng chọn giờ bắt đầu",
     errEndTimeRequired: "Vui lòng chọn giờ kết thúc",
     errEndTimeAfterStart: "Giờ kết thúc phải sau giờ bắt đầu",
+  },
+  createSession: {
+    title: "Tạo buổi học mới",
+    subtitle: "Thêm một buổi học mới cho lớp",
+    lessonLabel: "Bài giảng",
+    noLesson: "Không gắn bài giảng",
+    lessonLoading: "Đang tải tài liệu bài giảng...",
+    lessonMaterialsSummary: (theory, exercise) =>
+      `Sẽ tự thêm ${theory} tài liệu bài giảng và ${exercise} bài tập.`,
+    titleLabel: "Tiêu đề buổi học",
+    titlePlaceholder: "VD: Buổi 3 — Phương trình bậc hai",
+    dateLabel: "Ngày học",
+    startTimeLabel: "Giờ bắt đầu",
+    endTimeLabel: "Giờ kết thúc",
+    locationLabel: "Địa điểm / Link học",
+    locationPlaceholder: "Link Zoom/Meet hoặc địa chỉ lớp học...",
+    noteLabel: "Ghi chú",
+    notePlaceholder: "Ghi chú cho buổi học...",
+    submit: "Tạo buổi học",
+    submitting: "Đang tạo...",
+    cancel: "Hủy",
+    toastSuccess: "Tạo buổi học thành công!",
+    toastError: "Tạo buổi học thất bại",
+    lessonLoadingError: "Đang tải tài liệu bài giảng, vui lòng thử lại",
+    titleOrLessonError: "Nhập tiêu đề buổi học hoặc chọn bài giảng",
+    dateRequired: "Chọn ngày học",
+    startTimeRequired: "Chọn giờ bắt đầu",
+    endTimeRequired: "Chọn giờ kết thúc",
+    endAfterStart: "Giờ kết thúc phải sau giờ bắt đầu",
+    offScheduleTitle: "Buổi học lệch lịch lớp",
+    offScheduleDescription:
+      "Ngày giờ bạn chọn không khớp lịch cố định của lớp. Bạn vẫn muốn tạo buổi học này?",
+    offScheduleConfirm: "Vẫn tạo buổi học",
   },
   deleteDialog: {
     title: "Xóa buổi học",
@@ -207,6 +305,16 @@ const en: ScheduleDictionary = {
     SATURDAY: "Saturday",
     SUNDAY: "Sunday",
   },
+  unknownClass: "Unknown class",
+  popover: {
+    statusLabel: "Status",
+    timeLabel: "Time",
+    sessionLabel: "Session",
+    locationLabel: "Location",
+    subjectLabel: "Subject",
+  },
+  sessionFallback: (n) => `Session ${n}`,
+  daySessionCount: (n) => `${n} session${n === 1 ? "" : "s"}`,
   hoverCard: {
     weeklyPrefix: "Every",
     onlineLabel: "Online class",
@@ -228,6 +336,12 @@ const en: ScheduleDictionary = {
     submitEdit: "Save changes",
     classLabel: "Class",
     classPlaceholder: "Select a class...",
+    classLockedHint: "The class cannot be changed while editing a session.",
+    titleLabel: "Session title",
+    titlePlaceholder: "e.g. Session 3 – Chapter 1 review",
+    dateLabel: "Date",
+    descriptionLabel: "Description",
+    descriptionPlaceholder: "Short description of the session...",
     dayLabel: "Day of week",
     dayPlaceholder: "Select a day...",
     startTimeLabel: "Start time",
@@ -242,10 +356,44 @@ const en: ScheduleDictionary = {
     toastEditSuccess: "Schedule updated successfully!",
     toastEditError: "Failed to update schedule",
     errClassRequired: "Please select a class",
+    errDateRequired: "Please select a date",
     errDayRequired: "Please select a day of week",
     errStartTimeRequired: "Please select a start time",
     errEndTimeRequired: "Please select an end time",
     errEndTimeAfterStart: "End time must be after start time",
+  },
+  createSession: {
+    title: "Create session",
+    subtitle: "Add a new session to the class",
+    lessonLabel: "Lesson",
+    noLesson: "No lesson attached",
+    lessonLoading: "Loading lesson materials...",
+    lessonMaterialsSummary: (theory, exercise) =>
+      `Will automatically add ${theory} lesson material${theory === 1 ? "" : "s"} and ${exercise} exercise${exercise === 1 ? "" : "s"}.`,
+    titleLabel: "Session title",
+    titlePlaceholder: "e.g. Session 3 — Quadratic equations",
+    dateLabel: "Date",
+    startTimeLabel: "Start time",
+    endTimeLabel: "End time",
+    locationLabel: "Location / Class link",
+    locationPlaceholder: "Zoom/Meet link or class address...",
+    noteLabel: "Note",
+    notePlaceholder: "Note for this session...",
+    submit: "Create session",
+    submitting: "Creating...",
+    cancel: "Cancel",
+    toastSuccess: "Session created successfully!",
+    toastError: "Failed to create session",
+    lessonLoadingError: "Loading lesson materials, please try again",
+    titleOrLessonError: "Enter a title or select a lesson",
+    dateRequired: "Select a date",
+    startTimeRequired: "Select a start time",
+    endTimeRequired: "Select an end time",
+    endAfterStart: "End time must be after start time",
+    offScheduleTitle: "Session outside the class schedule",
+    offScheduleDescription:
+      "The selected date/time does not match the class's fixed schedule. Do you still want to create this session?",
+    offScheduleConfirm: "Create anyway",
   },
   deleteDialog: {
     title: "Delete session",

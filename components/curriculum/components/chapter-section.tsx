@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
 import { LessonRow } from "./lesson-row";
-import { axiosInstance, getErrorMessage } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/axios";
+import { useLessonActions } from "@/lib/services/lesson.service";
 import { useCurriculumCopy } from "@/hooks/useCurriculumCopy.hook";
 import type { CurriculumChapter, CurriculumLesson } from "@/types";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog.ui";
@@ -48,20 +49,26 @@ export function ChapterSection({
 
   const lessons = chapter.lessons ?? [];
 
+  const { create: createLesson, delete: deleteLesson } = useLessonActions();
+
+  const nextLessonOrder = lessons.reduce(
+    (max, lesson) => Math.max(max, lesson.order ?? 0),
+    0,
+  ) + 1;
+
   const handleAddLesson = async () => {
     if (!newTitle.trim()) return;
     setSubmitting(true);
     try {
-      await axiosInstance.post(
-        `/curriculum/lessons?curriculumId=${chapter.curriculumId}&chapterId=${chapter.id}`,
-        {
-          title: newTitle.trim(),
-          description: newDesc.trim() || undefined,
-          order: lessons.length + 1,
-          theoryUrls: [],
-          exerciseUrls: [],
-        },
-      );
+      await createLesson.mutateAsync({
+        curriculumId: chapter.curriculumId,
+        chapterId: chapter.id,
+        title: newTitle.trim(),
+        description: newDesc.trim() || undefined,
+        order: nextLessonOrder,
+        theoryUrls: [],
+        exerciseUrls: [],
+      });
       setNewTitle("");
       setNewDesc("");
       setAddingLesson(false);
@@ -77,7 +84,7 @@ export function ChapterSection({
   const handleDeleteLesson = async (lessonId: string) => {
     setDeletingLesson(lessonId);
     try {
-      await axiosInstance.delete(`/curriculum/lessons/${lessonId}`);
+      await deleteLesson.mutateAsync(lessonId);
       onRefetch();
       toast.success(t.chapter.deleteLessonSuccess);
     } catch (err) {

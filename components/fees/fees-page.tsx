@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 
-import { useTuitionActions } from "@/lib/services/tuition.service";
-import { useClassActions } from "@/lib/services/class.service";
+import { useAllTuitions } from "@/lib/services/tuition.service";
+import { useAllClasses } from "@/lib/services/class.service";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import type { TuitionRecord } from "@/types";
 import UsageGuides, {
@@ -73,15 +73,13 @@ function TutorFeesPage() {
     isLoading,
     isError,
     error,
-  } = useTuitionActions({ list: { limit: 100 } }).list;
+  } = useAllTuitions();
 
   const tuitions = useMemo<TuitionRecord[]>(() => {
     return tuitionsPayload?.tuitions ?? [];
   }, [tuitionsPayload]);
 
-  const { data: classesRaw } = useClassActions({
-    list: { limit: 100 },
-  }).list;
+  const { data: classesRaw } = useAllClasses();
 
   const classes = useMemo<ClassOption[]>(() => {
     if (!classesRaw) return [];

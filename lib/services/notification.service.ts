@@ -15,6 +15,13 @@ import type {
 
 export const NOTIFICATIONS_QUERY_KEY = ["notifications"] as const;
 
+/**
+ * Nhịp poll cho danh sách/số đếm thông báo (trước đây 30s). TanStack Query chỉ thực thi tick
+ * khi `document.visibilityState !== "hidden"` (`refetchIntervalInBackground` mặc định `false`),
+ * nên tab ẩn không bắn request.
+ */
+const POLL_INTERVAL_MS = 60_000;
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 /** Normalize backend response — handles both flat array and { data, pagination } shapes. */
@@ -67,7 +74,7 @@ export function useNotificationActions(args?: {
       enabled: !!args?.list,
       select: (raw) => normalizeNotificationsList(unwrapApiData(raw)),
       // Làm mới cùng nhịp với badge để danh sách và số đếm không lệch nhau.
-      refetchInterval: 30000,
+      refetchInterval: POLL_INTERVAL_MS,
       ...args?.listOptions,
     },
   );
@@ -79,7 +86,7 @@ export function useNotificationActions(args?: {
     {
       params: { page: 1, limit: 1, isRead: false },
       select: (raw) => normalizeNotificationsList(unwrapApiData(raw)).pagination.total,
-      refetchInterval: 30000,
+      refetchInterval: POLL_INTERVAL_MS,
     },
   );
 
@@ -111,18 +118,17 @@ export function useNotificationActions(args?: {
 
 // ─── Counts ──────────────────────────────────────────────────────────────────
 
-/** Tổng số thông báo theo từng nhóm từ server (không đếm theo trang hiện tại). */
+/**
+ * Số thông báo theo từng nhóm từ server (không đếm theo trang hiện tại).
+ * Tổng "tất cả" được cộng từ 4 nhóm — `NotificationType` chỉ có 4 giá trị — nên bỏ được
+ * request thứ 5 so với trước.
+ */
 export function useNotificationCounts() {
-  const countOf = (type?: string) => ({
-    params: { page: 1, limit: 1, ...(type ? { type } : {}) },
+  const countOf = (type: string) => ({
+    params: { page: 1, limit: 1, type },
     select: (raw: unknown) => normalizeNotificationsList(unwrapApiData(raw)).pagination.total,
-    refetchInterval: 30000,
+    refetchInterval: POLL_INTERVAL_MS,
   });
-  const all = useGet<ApiResponse<NotificationsApiPayload>, number>(
-    [...NOTIFICATIONS_QUERY_KEY, "count", "all"],
-    "/notifications",
-    countOf(),
-  );
   const system = useGet<ApiResponse<NotificationsApiPayload>, number>(
     [...NOTIFICATIONS_QUERY_KEY, "count", "SYSTEM"],
     "/notifications",
@@ -143,11 +149,15 @@ export function useNotificationCounts() {
     "/notifications",
     countOf("TUTOR"),
   );
+  const SYSTEM = system.data ?? 0;
+  const TUITION = tuition.data ?? 0;
+  const STUDENT = student.data ?? 0;
+  const TUTOR = tutor.data ?? 0;
   return {
-    total: all.data ?? 0,
-    SYSTEM: system.data ?? 0,
-    TUITION: tuition.data ?? 0,
-    STUDENT: student.data ?? 0,
-    TUTOR: tutor.data ?? 0,
+    total: SYSTEM + TUITION + STUDENT + TUTOR,
+    SYSTEM,
+    TUITION,
+    STUDENT,
+    TUTOR,
   };
 }

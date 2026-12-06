@@ -32,14 +32,15 @@ import type {
   SessionStatus,
 } from "@/types/session.types";
 import {
-  EXERCISE_STATUS_META,
-  SESSION_STATUS_META,
   StatusBadge,
   fmtDate,
   fmtDateTime,
   fmtTime,
 } from "@/components/sessions/session-shared";
 import { currentPersonName } from "@/lib/format/person-name";
+import { useSessionStatusMeta } from "@/hooks/useSessionStatusMeta.hook";
+import { useSessionGradingCopy } from "@/hooks/useSessionGradingCopy.hook";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
 
 /* ─── Types ─── */
 
@@ -90,6 +91,9 @@ export const SessionSubmissionsPage = ({
   classId,
   sessionId,
 }: SessionSubmissionsPageProps) => {
+  const copy = useSessionGradingCopy();
+  useDocumentTitle(copy.pageTitleSubmissions);
+  const { sessionMeta: SESSION_STATUS_META, exerciseMeta: EXERCISE_STATUS_META } = useSessionStatusMeta();
   const isTutor = useCurrentUserRole() === "TUTOR";
   const {
     data: sessionRaw,
@@ -155,13 +159,13 @@ export const SessionSubmissionsPage = ({
       <div className="flex flex-col items-center justify-center py-32 text-center">
         <XCircle className="size-10 text-red-500" />
         <p className="mt-3 text-sm font-medium text-muted-foreground">
-          {getErrorMessage(sessionError) || "Không thể tải thông tin buổi học"}
+          {getErrorMessage(sessionError) || copy.loadFallback}
         </p>
         <Link
           href={`/classes/${classId}`}
           className="mt-4 text-sm font-medium text-primary transition-opacity hover:opacity-75"
         >
-          Quay lại lớp học
+          {copy.backToClass}
         </Link>
       </div>
     );
@@ -177,7 +181,7 @@ export const SessionSubmissionsPage = ({
           href="/classes"
           className="transition-colors hover:text-foreground"
         >
-          Quản lý lớp học
+          {copy.manageClasses}
         </Link>
         <ChevronRight className="size-3.5" />
         <Link
@@ -191,10 +195,10 @@ export const SessionSubmissionsPage = ({
           href={`/classes/${classId}/sessions/${sessionId}`}
           className="transition-colors hover:text-foreground"
         >
-          Buổi {session.sessionNumber}
+          {copy.sessionLabel} {session.sessionNumber}
         </Link>
         <ChevronRight className="size-3.5" />
-        <span className="font-medium text-foreground">Bài nộp</span>
+        <span className="font-medium text-foreground">{copy.submissionsCrumb}</span>
       </nav>
 
       {/* Header */}
@@ -202,7 +206,7 @@ export const SessionSubmissionsPage = ({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold">
-              {session.title || `Buổi ${session.sessionNumber}`}
+              {session.title || copy.titleFallback(session.sessionNumber)}
             </h1>
             <StatusBadge label={meta.label} className={meta.className} />
           </div>
@@ -221,11 +225,11 @@ export const SessionSubmissionsPage = ({
         <div className="flex shrink-0 items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:border-blue-800/50 dark:bg-blue-950/30 dark:text-blue-400">
             <Users className="size-3" />
-            {submittedCount}/{students.length} đã nộp
+            {copy.submittedOf(submittedCount, students.length)}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-400">
             <ClipboardCheck className="size-3" />
-            {gradedCount}/{students.length} đã chấm
+            {copy.gradedOf(gradedCount, students.length)}
           </span>
         </div>
       </div>
@@ -239,19 +243,19 @@ export const SessionSubmissionsPage = ({
         ) : students.length === 0 ? (
           <div className="flex items-center justify-center py-16">
             <p className="text-sm text-muted-foreground">
-              Lớp chưa có học sinh
+              {copy.emptyRoster}
             </p>
           </div>
         ) : (
           <Table className="min-w-[720px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="px-5">Học sinh</TableHead>
-                <TableHead className="w-28">Mã HS</TableHead>
-                <TableHead className="w-40 text-center">Trạng thái</TableHead>
-                <TableHead className="w-40">Ngày nộp</TableHead>
-                <TableHead className="w-20">Điểm</TableHead>
-                <TableHead className="w-36 text-center">Thao tác</TableHead>
+                <TableHead className="px-5">{copy.colStudent}</TableHead>
+                <TableHead className="w-28">{copy.colStudentId}</TableHead>
+                <TableHead className="w-40 text-center">{copy.colStatus}</TableHead>
+                <TableHead className="w-40">{copy.colSubmittedAt}</TableHead>
+                <TableHead className="w-20">{copy.colScore}</TableHead>
+                <TableHead className="w-36 text-center">{copy.colActions}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -314,13 +318,13 @@ export const SessionSubmissionsPage = ({
                             href={`/classes/${classId}/sessions/${sessionId}/submissions/${submission.id}`}
                           >
                             {!isTutor
-                              ? "Xem bài"
+                              ? copy.viewSubmission
                               : submission.status === "GRADED"
-                                ? "Sửa điểm"
-                                : "Chấm điểm"}
+                                ? copy.editGrade
+                                : copy.grade}
                           </Link>
                         ) : (
-                          "Chưa nộp"
+                          copy.notSubmitted
                         )}
                       </Button>
                     </TableCell>

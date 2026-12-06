@@ -12,7 +12,7 @@ const valid = {
   password: "Test@1234",
   phone: "",
   gender: "MALE" as const,
-  subjects: [],
+  subjects: ["Toán"],
   school: "",
 };
 
@@ -27,10 +27,11 @@ describe("buildTutorCreateSchema", () => {
     expect(buildTutorCreateSchema(m).safeParse(valid).success).toBe(true);
   });
 
-  it("requires last name and email", () => {
+  it("requires last name, email and at least one subject", () => {
     expect(firstMessage({ lastName: "   " }, "lastName")).toBe(m.required);
     expect(firstMessage({ email: "" }, "email")).toBe(m.required);
     expect(firstMessage({ email: "not-an-email" }, "email")).toBe(m.emailInvalid);
+    expect(firstMessage({ subjects: [] }, "subjects")).toBe(m.subjectsRequired);
   });
 
   it("enforces the 8–20 character password window", () => {

@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button.ui";
 import { MaterialGroup } from "./material-group";
 import { axiosInstance, getErrorMessage } from "@/lib/axios";
+import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { useCurriculumCopy } from "@/hooks/useCurriculumCopy.hook";
 import type {
   ApiResponse,
@@ -14,7 +15,6 @@ import type {
   CurriculumLessonFile,
   UploadResult,
 } from "@/types";
-import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { DeleteIcon } from "@/components/ui/delete-icon.ui";
 import {
   TableCell,
@@ -51,16 +51,59 @@ export function LessonRow({
     name: string;
   } | null>(null);
 
+  /**
+   * Bản ghi đè tạm sau mỗi lần upload/xoá để thao tác kế tiếp không dùng props cũ (props chỉ đổi
+   * khi cha refetch xong). Khi props đổi (refetch), bản ghi đè tự hết hiệu lực — không cần effect.
+   */
+  const [filesOverride, setFilesOverride] = useState<{
+    baseTheory: CurriculumLessonFile[];
+    baseExercise: CurriculumLessonFile[];
+    theoryUrls: CurriculumLessonFile[];
+    exerciseUrls: CurriculumLessonFile[];
+  } | null>(null);
+
+  const files = useMemo(
+    () =>
+      filesOverride &&
+      filesOverride.baseTheory === lesson.theoryUrls &&
+      filesOverride.baseExercise === lesson.exerciseUrls
+        ? {
+            theoryUrls: filesOverride.theoryUrls,
+            exerciseUrls: filesOverride.exerciseUrls,
+          }
+        : {
+            theoryUrls: lesson.theoryUrls,
+            exerciseUrls: lesson.exerciseUrls,
+          },
+    [filesOverride, lesson.exerciseUrls, lesson.theoryUrls],
+  );
+
+  const overrideFiles = useCallback(
+    (key: "theoryUrls" | "exerciseUrls", next: CurriculumLessonFile[]) =>
+      setFilesOverride((prev) => ({
+        baseTheory: lesson.theoryUrls,
+        baseExercise: lesson.exerciseUrls,
+        theoryUrls:
+          key === "theoryUrls" ? next : prev?.theoryUrls ?? lesson.theoryUrls,
+        exerciseUrls:
+          key === "exerciseUrls" ? next : prev?.exerciseUrls ?? lesson.exerciseUrls,
+      })),
+    [lesson.exerciseUrls, lesson.theoryUrls],
+  );
+
+  const busy = uploading !== null || removing !== null;
+
   const requestRemoveFile = (type: "theory" | "exercise", url: string) => {
-    const files = type === "theory" ? lesson.theoryUrls : lesson.exerciseUrls;
-    const name = files.find((f) => f.url === url)?.name ?? "";
+    const list = type === "theory" ? files.theoryUrls : files.exerciseUrls;
+    const name = list.find((f) => f.url === url)?.name ?? "";
     setFileToRemove({ type, url, name });
   };
 
-  /* Files live on the lesson row: upload to /upload, then PUT the full list back
-   * to /curriculum/lessons/:id (`theoryUrls` / `exerciseUrls`). */
+  /* Tệp nằm trên lesson row: upload lên `/upload` rồi PUT cả danh sách mới về lesson.
+   * Chặn thao tác thứ hai khi đang bận để hai request không ghi đè nhau (mất file). */
   const uploadFile = useCallback(
     async (type: "theory" | "exercise", file: File) => {
+      if (busy) return;
       setUploading(type);
       try {
         const fd = new FormData();
@@ -73,10 +116,13 @@ export function LessonRow({
         const uploaded = unwrapApiData<UploadResult>(uploadRes.data);
         const key = type === "theory" ? "theoryUrls" : "exerciseUrls";
         const next: CurriculumLessonFile[] = [
-          ...lesson[key],
+          ...files[key],
           { name: file.name, url: uploaded.url, key: uploaded.key },
         ];
-        await axiosInstance.put(`/curriculum/lessons/${lesson.id}`, { [key]: next });
+        await axiosInstance.put(`/curriculum/lessons/${lesson.id}`, {
+          [key]: next,
+        });
+        overrideFiles(key, next);
         onRefetch();
         toast.success(t.lesson.uploadSuccess);
       } catch (err) {
@@ -85,16 +131,20 @@ export function LessonRow({
         setUploading(null);
       }
     },
-    [lesson, onRefetch, t],
+    [busy, files, lesson.id, onRefetch, overrideFiles, t],
   );
 
   const removeFile = useCallback(
     async (type: "theory" | "exercise", url: string) => {
+      if (busy) return;
       setRemoving(url);
       try {
         const key = type === "theory" ? "theoryUrls" : "exerciseUrls";
-        const next = lesson[key].filter((f) => f.url !== url);
-        await axiosInstance.put(`/curriculum/lessons/${lesson.id}`, { [key]: next });
+        const next = files[key].filter((f) => f.url !== url);
+        await axiosInstance.put(`/curriculum/lessons/${lesson.id}`, {
+          [key]: next,
+        });
+        overrideFiles(key, next);
         onRefetch();
         toast.success(t.lesson.removeFileSuccess);
       } catch (err) {
@@ -103,7 +153,7 @@ export function LessonRow({
         setRemoving(null);
       }
     },
-    [lesson, onRefetch, t],
+    [busy, files, lesson.id, onRefetch, overrideFiles, t],
   );
 
   return (
@@ -191,9 +241,10 @@ export function LessonRow({
                 badgeLabel={t.file.theoryBadge}
                 badgeClass="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
                 groupCode={`${lessonCode}`}
-                files={lesson.theoryUrls}
+                files={files.theoryUrls}
                 uploading={uploading === "theory"}
                 removingUrl={removing}
+                busy={busy}
                 onUpload={(file) => uploadFile("theory", file)}
                 onRemove={(url) => requestRemoveFile("theory", url)}
               />
@@ -201,9 +252,10 @@ export function LessonRow({
                 badgeLabel={t.file.exerciseBadge}
                 badgeClass="bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400"
                 groupCode={`${lessonCode}`}
-                files={lesson.exerciseUrls}
+                files={files.exerciseUrls}
                 uploading={uploading === "exercise"}
                 removingUrl={removing}
+                busy={busy}
                 onUpload={(file) => uploadFile("exercise", file)}
                 onRemove={(url) => requestRemoveFile("exercise", url)}
               />

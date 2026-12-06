@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cn } from "@/lib/utils";
 import { isImageFile } from "@/lib/file-utils";
-import { BANK_INFO } from "@/lib/bank-info";
+import { buildVietQrUrl, toVietQrBankId } from "@/lib/bank-info";
 import { SUBJECT_OPTIONS } from "@/lib/subjects";
 
 describe("cn", () => {
@@ -38,8 +38,31 @@ describe("static config modules", () => {
     expect(new Set(SUBJECT_OPTIONS).size).toBe(SUBJECT_OPTIONS.length);
   });
 
-  it("exposes complete bank info for the settings page", () => {
-    expect(BANK_INFO.vietqrBankId).toBeTruthy();
-    expect(BANK_INFO.accountNo).toMatch(/^\d+$/);
+  it("maps known bank names (with or without diacritics/spaces) to VietQR ids", () => {
+    expect(toVietQrBankId("Vietcombank")).toBe("vietcombank");
+    expect(toVietQrBankId("Ngân hàng TMCP Kỹ Thương")).toBeNull();
+    expect(toVietQrBankId("MB Bank")).toBe("mb");
+  });
+
+  it("builds a VietQR image URL from the tutor's own account", () => {
+    const url = buildVietQrUrl({
+      bankName: "Vietcombank",
+      accountNumber: "0123 456 789",
+      accountHolder: "NGUYEN VAN A",
+      amount: 500000,
+      addInfo: "HS01 HP LOP01",
+    });
+    expect(url).toContain("vietcombank-0123456789-compact2.png");
+    expect(url).toContain("amount=500000");
+    expect(url).toContain("accountName=NGUYEN+VAN+A");
+
+    expect(
+      buildVietQrUrl({
+        bankName: "Ngân hàng lạ",
+        accountNumber: "123456",
+        accountHolder: "",
+        amount: 1,
+      }),
+    ).toBeNull();
   });
 });

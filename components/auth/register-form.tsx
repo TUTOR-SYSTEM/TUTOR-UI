@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 
+import { Button } from "@/components/ui/button.ui";
 import {
   AuthDivider,
   AuthOAuthRow,
@@ -76,6 +78,7 @@ export function RegisterForm() {
       },
       {
         onSuccess: () => {
+          toast.success(t.registeredNotice);
           router.push("/login");
         },
         onError: (error) => {
@@ -141,8 +144,10 @@ export function RegisterForm() {
           icon={<Lock className="size-4" aria-hidden />}
           error={form.formState.errors.password?.message}
           endAdornment={
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={
                 showPassword ? shared.hidePassword : shared.showPassword
@@ -154,7 +159,7 @@ export function RegisterForm() {
               ) : (
                 <Eye className="size-4" aria-hidden />
               )}
-            </button>
+            </Button>
           }
           {...form.register("password")}
         />
@@ -168,8 +173,10 @@ export function RegisterForm() {
           icon={<Lock className="size-4" aria-hidden />}
           error={form.formState.errors.confirmPassword?.message}
           endAdornment={
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={() => setShowConfirm((v) => !v)}
               aria-label={
                 showConfirm ? shared.hidePassword : shared.showPassword
@@ -181,7 +188,7 @@ export function RegisterForm() {
               ) : (
                 <Eye className="size-4" aria-hidden />
               )}
-            </button>
+            </Button>
           }
           {...form.register("confirmPassword")}
         />

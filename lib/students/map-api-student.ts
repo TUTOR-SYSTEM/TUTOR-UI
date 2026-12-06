@@ -19,10 +19,16 @@ export function mapApiToStudent(api: ApiStudent, language: Language): Student {
       ""
     : "";
   const classes = api.classes ?? [];
+  const tutorName = api.tutor
+    ? formatPersonName(api.tutor.firstName, api.tutor.lastName, language) ||
+      api.tutor.userCode ||
+      ""
+    : "";
   return {
     id: api.id,
     tutorId: api.tutorId ?? null,
     parentId: api.parentId ?? null,
+    tutorName,
     initials: initials(fullName),
     avatarColor: "#0E9F8E",
     name: fullName,

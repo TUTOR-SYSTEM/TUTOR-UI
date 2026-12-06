@@ -17,6 +17,8 @@ import type {
   ExercisesResponse,
 } from "@/types/session.types";
 import { GradeWorkspace } from "../components/exercise-grade-workspace";
+import { useSessionGradingCopy } from "@/hooks/useSessionGradingCopy.hook";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
 
 /* ─── Types ─── */
 
@@ -47,6 +49,8 @@ export const ExerciseGradePage = ({
   sessionId: string;
   exerciseId: string;
 }) => {
+  const copy = useSessionGradingCopy();
+  useDocumentTitle(copy.pageTitleGrade);
   const router = useRouter();
   const role = useCurrentUserRole();
   const currentUserId = useCurrentUserId();
@@ -152,13 +156,13 @@ export const ExerciseGradePage = ({
       <div className="flex flex-col items-center justify-center py-32 text-center">
         <XCircle className="size-10 text-red-500" />
         <p className="mt-3 text-sm font-medium text-muted-foreground">
-          {getErrorMessage(sessionError) || "Không tìm thấy bài nộp cần chấm"}
+          {getErrorMessage(sessionError) || copy.notFound}
         </p>
         <Link
           href={backHref}
           className="mt-4 text-sm font-medium text-primary transition-opacity hover:opacity-75"
         >
-          Quay lại
+          {copy.back}
         </Link>
       </div>
     );
@@ -171,13 +175,13 @@ export const ExerciseGradePage = ({
       <div className="flex flex-col items-center justify-center py-32 text-center">
         <XCircle className="size-10 text-red-500" />
         <p className="mt-3 text-sm font-medium text-muted-foreground">
-          Bạn không có quyền xem bài chấm này
+          {copy.noPermission}
         </p>
         <Link
           href={backHref}
           className="mt-4 text-sm font-medium text-primary transition-opacity hover:opacity-75"
         >
-          Quay lại
+          {copy.back}
         </Link>
       </div>
     );
@@ -196,11 +200,11 @@ export const ExerciseGradePage = ({
             <ChevronLeft className="size-4" />
           </Link>
           <Link href={backHref} className="hover:text-foreground">
-            {lessonLabel} — Buổi {session.sessionNumber}
+            {lessonLabel} — {copy.sessionLabel} {session.sessionNumber}
           </Link>
           <ChevronRight className="size-3.5" />
           <span className="font-semibold text-foreground">
-            {isTutor ? `Chấm bài · ${studentName}` : "Chi tiết bài chấm"}
+            {isTutor ? copy.gradeTitle(studentName) : copy.gradeDetailTitle}
           </span>
         </nav>
         {isTutor && orderedGraders.length > 1 && (
@@ -211,7 +215,7 @@ export const ExerciseGradePage = ({
               className="rounded-full!"
               disabled={!prevExercise}
               onClick={() => prevExercise && goTo(prevExercise.id)}
-              aria-label="Học sinh trước"
+              aria-label={copy.prevStudent}
             >
               <ChevronLeft className="size-4" />
             </Button>
@@ -221,7 +225,7 @@ export const ExerciseGradePage = ({
               className="rounded-full!"
               disabled={!nextExercise}
               onClick={() => nextExercise && goTo(nextExercise.id)}
-              aria-label="Học sinh sau"
+              aria-label={copy.nextStudent}
             >
               <ChevronRight className="size-4" />
             </Button>

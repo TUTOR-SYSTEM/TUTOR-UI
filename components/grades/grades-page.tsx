@@ -9,16 +9,15 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
-  Download,
   GraduationCap,
   Loader2,
-  Settings,
   Users,
   XCircle,
 } from "lucide-react";
 
 import { useUserActions } from "@/lib/services/user.service";
-import { useGet } from "@/lib/axios/query";
+import { useAllClasses } from "@/lib/services/class.service";
+import { useGet, useGetAll } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { getErrorMessage } from "@/lib/axios";
 import { cn } from "@/lib/utils";
@@ -33,8 +32,10 @@ import UsageGuides, {
   type UsageGuideStep,
 } from "@/components/ui/usage-guide.ui";
 import Image from "next/image";
+import { Button } from "@/components/ui/button.ui";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.ui";
 import { currentPersonName } from "@/lib/format/person-name";
+import { useGradesCopy } from "@/hooks/useGradesCopy.hook";
 
 /* ─── Types ─────────────────────────────────────────────── */
 
@@ -155,14 +156,21 @@ function avgOf(scores: number[]): number | null {
   );
 }
 
-function classify(avg: number | null) {
-  if (avg === null) return { label: "—", className: "text-[#9AAEA9] dark:text-muted-foreground" };
+type RankKey = "none" | "excellent" | "good" | "average" | "weak";
+
+function classify(avg: number | null): { key: RankKey; className: string } {
+  if (avg === null)
+    return {
+      key: "none",
+      className: "text-[#9AAEA9] dark:text-muted-foreground",
+    };
   if (avg >= 8)
-    return { label: "Giỏi", className: "bg-emerald-50 text-emerald-700" };
+    return { key: "excellent", className: "bg-emerald-50 text-emerald-700" };
   if (avg >= 6.5)
-    return { label: "Khá", className: "bg-blue-50 text-blue-700" };
-  if (avg >= 5) return { label: "TB", className: "bg-amber-50 text-amber-700" };
-  return { label: "Yếu", className: "bg-red-50 text-red-600" };
+    return { key: "good", className: "bg-blue-50 text-blue-700" };
+  if (avg >= 5)
+    return { key: "average", className: "bg-amber-50 text-amber-700" };
+  return { key: "weak", className: "bg-red-50 text-red-600" };
 }
 
 function scoreColor(n: number | null): string {
@@ -176,6 +184,7 @@ function scoreColor(n: number | null): string {
 /* ─── Grade scoring table ──────────────────────────────── */
 
 const GradeTable = ({ classId }: { classId: string }) => {
+  const copy = useGradesCopy();
   const {
     data: studentsRaw,
     isLoading: studentsLoading,
@@ -207,17 +216,16 @@ const GradeTable = ({ classId }: { classId: string }) => {
     );
   }, [sessionsRaw]);
 
-  const { data: exercisesRaw, isLoading: exercisesLoading } = useGet(
-    ["class-exercises", classId],
-    "/exercises",
-    { params: { classId, limit: 100 }, enabled: !!classId },
-  );
+  const { data: exercisesData, isLoading: exercisesLoading } = useGetAll<
+    ExerciseLite,
+    { data: ExerciseLite[]; pagination: { totalPages: number } }
+  >(["class-exercises-all", classId], "/exercises", {
+    params: { classId },
+    pick: (p) => p.data,
+    enabled: !!classId,
+  });
 
-  const exercises = useMemo<ExerciseLite[]>(() => {
-    if (!exercisesRaw) return [];
-    const d = unwrapApiData<{ data: ExerciseLite[] }>(exercisesRaw);
-    return d?.data ?? [];
-  }, [exercisesRaw]);
+  const exercises = useMemo(() => exercisesData ?? [], [exercisesData]);
 
   /* Only show session columns that actually have a submission, to avoid a huge sparse grid. */
   const gradeSessions = useMemo(() => {
@@ -267,7 +275,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
       <div className="flex flex-col items-center justify-center py-12">
         <XCircle className="size-7 text-red-400" />
         <p className="mt-2 text-sm text-[#9AAEA9] dark:text-muted-foreground">
-          {getErrorMessage(studentsError, "Không thể tải danh sách học sinh")}
+          {getErrorMessage(studentsError, copy.gradeTable.loadStudentsError)}
         </p>
       </div>
     );
@@ -277,7 +285,9 @@ const GradeTable = ({ classId }: { classId: string }) => {
     return (
       <div className="flex flex-col items-center justify-center py-12">
         <Users className="size-9 text-[#C5D5D1] dark:text-muted-foreground" />
-        <p className="mt-2 text-sm text-[#9AAEA9] dark:text-muted-foreground">Lớp chưa có học sinh nào.</p>
+        <p className="mt-2 text-sm text-[#9AAEA9] dark:text-muted-foreground">
+          {copy.gradeTable.noStudents}
+        </p>
       </div>
     );
   }
@@ -286,10 +296,10 @@ const GradeTable = ({ classId }: { classId: string }) => {
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-3 gap-2">
         {[
-          { label: "Tổng học sinh", value: students.length },
-          { label: "Điểm TB lớp", value: tableStats.avg ?? "—" },
+          { label: copy.gradeTable.statStudents, value: students.length },
+          { label: copy.gradeTable.statClassAvg, value: tableStats.avg ?? "—" },
           {
-            label: "Tỉ lệ đạt",
+            label: copy.gradeTable.statPassRate,
             value:
               tableStats.total > 0
                 ? `${Math.round((tableStats.passed / tableStats.total) * 100)}%`
@@ -311,13 +321,14 @@ const GradeTable = ({ classId }: { classId: string }) => {
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <ClipboardCheck className="size-9 text-[#C5D5D1] dark:text-muted-foreground" />
             <p className="mt-2 text-sm text-[#9AAEA9] dark:text-muted-foreground">
-              Chưa có bài tập nào được chấm điểm trong lớp này.
+              {copy.gradeTable.noGradedExercises}
             </p>
             <Link
               href={`/classes/${classId}`}
               className="mt-2 flex items-center gap-1 text-xs font-medium text-[#0E9F8E] dark:text-[#2DD4BF] hover:underline"
             >
-              Vào lớp học để chấm bài <ChevronRight className="size-3.5" />
+              {copy.gradeTable.goToClassToGrade}{" "}
+              <ChevronRight className="size-3.5" />
             </Link>
           </div>
         ) : (
@@ -330,24 +341,24 @@ const GradeTable = ({ classId }: { classId: string }) => {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-10 pl-4">
-                      STT
+                      {copy.gradeTable.colStt}
                     </TableHead>
                     <TableHead className="min-w-40 px-3">
-                      Học sinh
+                      {copy.gradeTable.colStudent}
                     </TableHead>
                     {gradeSessions.map((sess, i) => (
                       <TableHead
                         key={sess.id}
                         className="w-25 px-2"
                       >
-                        Buổi {sess.sessionNumber ?? i + 1}
+                        {copy.gradeTable.colSession(sess.sessionNumber ?? i + 1)}
                       </TableHead>
                     ))}
                     <TableHead className="w-20 px-2">
-                      Điểm TB
+                      {copy.gradeTable.colAverage}
                     </TableHead>
                     <TableHead className="w-20 px-3">
-                      Xếp loại
+                      {copy.gradeTable.colRank}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -363,7 +374,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
                         (v): v is number => v !== null && v !== undefined,
                       );
                     const avg = avgOf(scores);
-                    const { label: rankLabel, className: rankClass } =
+                    const { key: rankKey, className: rankClass } =
                       classify(avg);
 
                     return (
@@ -420,7 +431,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
                                 </span>
                               ) : (
                                 <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
-                                  Chờ chấm
+                                  {copy.gradeTable.pendingGrade}
                                 </span>
                               )}
                             </TableCell>
@@ -444,7 +455,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
                                 rankClass,
                               )}
                             >
-                              {rankLabel}
+                              {copy.rank[rankKey]}
                             </span>
                           ) : (
                             <span className="text-xs text-[#C5D5D1] dark:text-muted-foreground">—</span>
@@ -459,15 +470,8 @@ const GradeTable = ({ classId }: { classId: string }) => {
 
             <div className="flex items-center justify-between border-t border-[#EEF3F1] dark:border-border-light px-4 py-2.5">
               <p className="text-xs text-[#9AAEA9] dark:text-muted-foreground">
-                Chấm điểm bài tập trong trang chi tiết từng buổi học.
+                {copy.gradeTable.footerHint}
               </p>
-              <button
-                type="button"
-                className="flex items-center gap-1.5 rounded-lg border border-[#E7EEEC] dark:border-border bg-white dark:bg-card px-2.5 py-1.5 text-xs font-medium text-[#5c726d] dark:text-muted-foreground transition-colors hover:bg-[#F3F7F5] dark:hover:bg-muted"
-              >
-                <Download className="size-3" />
-                Xuất Excel
-              </button>
             </div>
           </>
         )}
@@ -479,6 +483,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
 /* ─── Grade level card (with chapters from API) ─────────── */
 
 const GradeCard = ({ grade }: { grade: Grade }) => {
+  const copy = useGradesCopy();
   const colors = gradeColor(grade.level);
   const [expanded, setExpanded] = useState(false);
 
@@ -496,10 +501,11 @@ const GradeCard = ({ grade }: { grade: Grade }) => {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-[#E7EEEC] dark:border-border bg-white dark:bg-card shadow-sm">
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-[#F9FDFB] dark:hover:bg-primary-soft"
+        className="flex h-auto! w-full! items-center justify-start gap-4 rounded-none px-5 py-4 text-left transition-colors hover:bg-[#F9FDFB] dark:hover:bg-primary-soft"
       >
         <span
           className="flex size-12 shrink-0 items-center justify-center rounded-xl text-xl font-extrabold"
@@ -514,7 +520,7 @@ const GradeCard = ({ grade }: { grade: Grade }) => {
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-[#16302b] dark:text-foreground">{grade.name}</p>
           <p className="mt-0.5 text-xs text-[#9AAEA9] dark:text-muted-foreground">
-            Nhấn để xem chương trình
+            {copy.gradeCard.expandHint}
           </p>
         </div>
         <ChevronDown
@@ -523,7 +529,7 @@ const GradeCard = ({ grade }: { grade: Grade }) => {
             expanded && "rotate-180",
           )}
         />
-      </button>
+      </Button>
 
       {expanded && (
         <div className="border-t border-[#EEF3F1] dark:border-border-light">
@@ -535,13 +541,14 @@ const GradeCard = ({ grade }: { grade: Grade }) => {
             <div className="flex flex-col items-center justify-center py-6 text-center">
               <BookOpen className="size-7 text-[#C5D5D1] dark:text-muted-foreground" />
               <p className="mt-2 text-xs text-[#9AAEA9] dark:text-muted-foreground">
-                Chưa có chương trình nào.
+                {copy.gradeCard.emptyCurriculum}
               </p>
               <Link
                 href="/classes"
                 className="mt-2 flex items-center gap-1 text-xs font-medium text-[#0E9F8E] dark:text-[#2DD4BF] hover:underline"
               >
-                Vào lớp học để tạo <ChevronRight className="size-3.5" />
+                {copy.gradeCard.goToClassesToCreate}{" "}
+                <ChevronRight className="size-3.5" />
               </Link>
             </div>
           ) : (
@@ -569,7 +576,7 @@ const GradeCard = ({ grade }: { grade: Grade }) => {
                   className="flex items-center gap-1 text-xs font-medium text-[#0E9F8E] dark:text-[#2DD4BF] hover:underline"
                 >
                   <BookOpen className="size-3.5" />
-                  Xem lớp
+                  {copy.gradeCard.viewClass}
                 </Link>
               </div>
             ))
@@ -584,44 +591,39 @@ const GradeCard = ({ grade }: { grade: Grade }) => {
 
 type ExerciseFilter = "all" | ExerciseStatus;
 
-/* ─── Constants moved below ─── */
-
-const EXERCISE_TABS: { value: ExerciseFilter; label: string }[] = [
-  { value: "all", label: "Tất cả" },
-  { value: "ASSIGNED", label: "Chưa nộp" },
-  { value: "SUBMITTED", label: "Chờ chấm" },
-  { value: "GRADED", label: "Đã chấm" },
-  { value: "RESUBMIT", label: "Cần nộp lại" },
-];
-
-const EXERCISE_STATUS_BADGE: Record<
-  ExerciseStatus,
-  { label: string; className: string }
-> = {
-  ASSIGNED: { label: "Chưa nộp", className: "bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground" },
-  SUBMITTED: { label: "Chờ chấm", className: "bg-amber-50 text-amber-700" },
-  GRADED: { label: "Đã chấm", className: "bg-emerald-50 text-emerald-700" },
-  RESUBMIT: { label: "Cần nộp lại", className: "bg-rose-50 text-rose-700" },
+const EXERCISE_STATUS_BADGE: Record<ExerciseStatus, string> = {
+  ASSIGNED:
+    "bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground",
+  SUBMITTED: "bg-amber-50 text-amber-700",
+  GRADED: "bg-emerald-50 text-emerald-700",
+  RESUBMIT: "bg-rose-50 text-rose-700",
 };
 
 const AllExercisesList = () => {
+  const copy = useGradesCopy();
   const router = useRouter();
   const tutorId = useCurrentUserId();
   const [filter, setFilter] = useState<ExerciseFilter>("all");
 
-  const {
-    data: raw,
-    isLoading,
-    error,
-  } = useGet(["tutor-exercises", tutorId], "/exercises", {
-    params: { tutorId, limit: 100 },
+  /* R-21: `limit: 100` cắt mất bài khi gia sư có >100 bài nộp → lấy hết mọi trang. */
+  const { data: exercisesData, isLoading, error } = useGetAll<
+    ExerciseSummaryRow,
+    ExerciseSummaryResponse
+  >(["tutor-exercises-all", tutorId], "/exercises", {
+    params: { tutorId },
+    pick: (p) => p.data,
     enabled: !!tutorId,
   });
 
-  const exercises = useMemo<ExerciseSummaryRow[]>(() => {
-    if (!raw) return [];
-    return unwrapApiData<ExerciseSummaryResponse>(raw).data ?? [];
-  }, [raw]);
+  const exercises = useMemo(() => exercisesData ?? [], [exercisesData]);
+
+  const tabs: { value: ExerciseFilter; label: string }[] = [
+    { value: "all", label: copy.status.all },
+    { value: "ASSIGNED", label: copy.status.ASSIGNED },
+    { value: "SUBMITTED", label: copy.status.SUBMITTED },
+    { value: "GRADED", label: copy.status.GRADED },
+    { value: "RESUBMIT", label: copy.status.RESUBMIT },
+  ];
 
   const counts = useMemo(
     () => ({
@@ -645,24 +647,27 @@ const AllExercisesList = () => {
   return (
     <div className="overflow-hidden rounded-xl border border-[#E7EEEC] dark:border-border bg-white dark:bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7EEEC] dark:border-border px-5 py-3.5">
-        <h3 className="font-semibold text-[#16302b] dark:text-foreground">Bài tập tất cả lớp</h3>
+        <h3 className="font-semibold text-[#16302b] dark:text-foreground">
+          {copy.exercises.title}
+        </h3>
         <div className="flex flex-wrap items-center gap-1.5">
-          {EXERCISE_TABS.map((tab) => {
+          {tabs.map((tab) => {
             const isActive = filter === tab.value;
             return (
-              <button
+              <Button
                 key={tab.value}
                 type="button"
+                variant="ghost"
                 onClick={() => setFilter(tab.value)}
                 className={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                  "h-auto! w-auto! rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                   isActive
-                    ? "bg-[#0E9F8E] text-white"
-                    : "border border-[#E7EEEC] dark:border-border bg-white dark:bg-card text-[#16302b] dark:text-foreground hover:border-[#0E9F8E]/40 hover:text-[#0E9F8E] hover:dark:text-[#2DD4BF]",
+                    ? "border-[#0E9F8E] bg-[#0E9F8E] text-white hover:bg-[#0E9F8E]"
+                    : "border-[#E7EEEC] dark:border-border bg-white dark:bg-card text-[#16302b] dark:text-foreground hover:border-[#0E9F8E]/40 hover:bg-white hover:text-[#0E9F8E] hover:dark:bg-card hover:dark:text-[#2DD4BF]",
                 )}
               >
                 {tab.label} ({counts[tab.value]})
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -676,14 +681,14 @@ const AllExercisesList = () => {
         <div className="flex flex-col items-center justify-center py-12">
           <XCircle className="size-7 text-red-400" />
           <p className="mt-2 text-sm text-[#9AAEA9] dark:text-muted-foreground">
-            {getErrorMessage(error, "Không thể tải danh sách bài tập")}
+            {getErrorMessage(error, copy.exercises.loadError)}
           </p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <ClipboardCheck className="size-9 text-[#C5D5D1] dark:text-muted-foreground" />
           <p className="mt-2 text-sm text-[#9AAEA9] dark:text-muted-foreground">
-            Không có bài tập nào phù hợp.
+            {copy.exercises.empty}
           </p>
         </div>
       ) : (
@@ -692,13 +697,13 @@ const AllExercisesList = () => {
             <TableHeader>
               <TableRow>
                 {[
-                  "Học sinh",
-                  "Lớp",
-                  "Buổi",
-                  "Trạng thái",
-                  "Điểm",
-                  "Cập nhật",
-                  "",
+                  copy.exercises.colStudent,
+                  copy.exercises.colClass,
+                  copy.exercises.colSession,
+                  copy.exercises.colStatus,
+                  copy.exercises.colScore,
+                  copy.exercises.colUpdated,
+                  copy.exercises.colActions,
                 ].map((h, i) => (
                   <TableHead
                     key={h}
@@ -716,7 +721,7 @@ const AllExercisesList = () => {
                   ex.student.firstName,
                   ex.student.lastName,
                 );
-                const badge = EXERCISE_STATUS_BADGE[ex.status];
+                const badgeClass = EXERCISE_STATUS_BADGE[ex.status];
                 const gradeHref =
                   ex.status !== "ASSIGNED" && ex.class && ex.session
                     ? `/classes/${ex.class.id}/sessions/${ex.session.id}/submissions/${ex.id}`
@@ -733,7 +738,9 @@ const AllExercisesList = () => {
                     <TableCell className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         {ex.student.avatar ? (
-                          <img
+                          <Image
+                            width={28}
+                            height={28}
                             src={ex.student.avatar}
                             alt={name}
                             className="size-7 shrink-0 rounded-full object-cover"
@@ -753,17 +760,17 @@ const AllExercisesList = () => {
                     </TableCell>
                     <TableCell className="px-4 py-3 text-xs text-[#16302b] dark:text-foreground">
                       {ex.session?.sessionNumber
-                        ? `Buổi ${ex.session.sessionNumber}`
+                        ? copy.exercises.sessionLabel(ex.session.sessionNumber)
                         : "—"}
                     </TableCell>
                     <TableCell className="px-4 py-3 text-center">
                       <span
                         className={cn(
                           "rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                          badge.className,
+                          badgeClass,
                         )}
                       >
-                        {badge.label}
+                        {copy.status[ex.status]}
                       </span>
                     </TableCell>
                     <TableCell className="px-4 py-3 text-xs font-semibold text-[#16302b] dark:text-foreground">
@@ -778,7 +785,10 @@ const AllExercisesList = () => {
                           href={gradeHref}
                           className="text-xs font-medium text-[#0E9F8E] dark:text-[#2DD4BF] hover:underline"
                         >
-                          {ex.status === "GRADED" ? "Xem" : "Chấm điểm"} →
+                          {ex.status === "GRADED"
+                            ? copy.exercises.view
+                            : copy.exercises.grade}{" "}
+                          →
                         </Link>
                       )}
                     </TableCell>
@@ -796,49 +806,38 @@ const AllExercisesList = () => {
 
 /* ─── Tutor / admin management page ─────────────────────── */
 
-const GRADES_USAGE_GUIDE_STEPS: UsageGuideStep[] = [
-  {
-    n: 1,
-    title: "Bài tập cần chấm",
-    body: (
-      <>
-        Lọc theo <span className="font-semibold text-amber-700">Chờ chấm</span>,{" "}
-        <span className="font-semibold text-emerald-700">Đã chấm</span> hoặc{" "}
-        <span className="font-semibold text-rose-700">Cần nộp lại</span>, rồi
-        nhấn <span className="font-semibold text-[#0E9F8E] dark:text-[#2DD4BF]">Chấm điểm</span> để
-        vào bài nộp.
-      </>
-    ),
-  },
-  {
-    n: 2,
-    title: "Khối lớp & chương trình",
-    body: "Nhấn một thẻ khối lớp để mở/thu gọn danh sách chương trình học của khối đó.",
-  },
-  {
-    n: 3,
-    title: "Bảng điểm theo lớp",
-    body: "Chọn tab lớp học để xem bảng điểm từng buổi; chấm điểm thực hiện ở trang chi tiết buổi học, không sửa trực tiếp trên bảng.",
-  },
-  {
-    n: 4,
-    title: "Xếp loại",
-    body: (
-      <>
-        <span className="font-semibold text-emerald-700">Giỏi</span> ≥ 8.0,{" "}
-        <span className="font-semibold text-blue-700">Khá</span> 6.5–7.9,{" "}
-        <span className="font-semibold text-amber-700">TB</span> 5.0–6.4,{" "}
-        <span className="font-semibold text-red-600">Yếu</span> dưới 5.0.
-      </>
-    ),
-  },
-];
-
 const TutorGradesPage = () => {
+  const copy = useGradesCopy();
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
 
+  const usageSteps = useMemo<UsageGuideStep[]>(
+    () =>
+      copy.usageGuide.steps.map((step, i) => ({
+        n: i + 1,
+        title: step.title,
+        body: (
+          <>
+            {step.segments.map((segment, j) =>
+              segment.emphasis ? (
+                <span
+                  key={j}
+                  className="font-semibold text-emerald-600 dark:text-emerald-400"
+                >
+                  {segment.text}
+                </span>
+              ) : (
+                <span key={j}>{segment.text}</span>
+              ),
+            )}
+          </>
+        ),
+      })),
+    [copy],
+  );
+
+  // GET /users/grades: khối đã gán cho gia sư đang đăng nhập (BE đã có route).
   const { data: selectedGradesRaw, isLoading: gradesLoading } =
-    useUserActions().userGrades;
+    useUserActions({ userGradesOptions: { enabled: true } }).userGrades;
 
   const { data: exercisesTotalRaw } = useGet<unknown>(
     ["exercises-total"],
@@ -855,20 +854,25 @@ const TutorGradesPage = () => {
   }, [exercisesTotalRaw]);
 
   const selectedGrades = useMemo<Grade[]>(() => {
-    return (selectedGradesRaw ?? []).sort((a, b) => a.level - b.level);
+    // Sao chép trước khi sort — không sắp xếp tại chỗ mảng trong cache React Query.
+    return [...(selectedGradesRaw ?? [])].sort((a, b) => a.level - b.level);
   }, [selectedGradesRaw]);
 
-  const { data: apiPayload, isLoading: classesLoading } = useGet<unknown>(
-    ["grades", "classes-list"],
-    "/classes",
-    { params: { limit: 100 } },
-  );
+  /* R-21: lấy toàn bộ lớp (mọi trang) thay vì `limit: 100` để số liệu/tab không bị cắt. */
+  const { data: allClassesData, isLoading: classesLoading } = useAllClasses();
 
-  const classes = useMemo<ApiClass[]>(() => {
-    if (!apiPayload) return [];
-    const unwrapped = unwrapApiData<{ data: unknown[] }>(apiPayload);
-    return (unwrapped?.data ?? []) as ApiClass[];
-  }, [apiPayload]);
+  const classes = useMemo<ApiClass[]>(
+    () =>
+      (allClassesData?.classes ?? []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        code: c.code,
+        subject: c.subject,
+        status: c.status ?? "",
+        studentCount: c.students?.length ?? 0,
+      })),
+    [allClassesData],
+  );
 
   const activeClass = useMemo(
     () => classes.find((c) => c.id === selectedClassId) ?? classes[0] ?? null,
@@ -884,32 +888,25 @@ const TutorGradesPage = () => {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold text-[#16302b] dark:text-foreground">
-              Bài tập về nhà
+              {copy.page.title}
             </h1>
             {hasGrades && (
               <span className="rounded-full bg-[#E4F6EF] dark:bg-primary-light px-3 py-0.5 text-sm font-semibold text-[#0E9F8E] dark:text-[#2DD4BF]">
-                {selectedGrades.length} khối
+                {copy.page.gradeCountSuffix(selectedGrades.length)}
               </span>
             )}
           </div>
           <p className="mt-1 text-sm text-[#9AAEA9] dark:text-muted-foreground">
-            Chọn khối lớp để xem chương trình và nhập điểm học sinh.
+            {copy.page.subtitle}
           </p>
         </div>
-        <Link
-          href="/settings"
-          className="flex items-center gap-1.5 rounded-lg border border-[#E7EEEC] dark:border-border bg-white dark:bg-card px-3 py-2 text-sm font-medium text-[#5c726d] dark:text-muted-foreground transition-colors hover:bg-[#F1FBF9] dark:hover:bg-primary-soft"
-        >
-          <Settings className="size-3.5" />
-          Cài đặt khối lớp
-        </Link>
       </div>
 
       {/* ── All-classes exercise summary (independent of khối lớp setup) ── */}
       <div className="flex items-center gap-3">
         <div className="h-px flex-1 bg-[#EEF3F1] dark:bg-muted" />
         <span className="text-xs font-medium text-[#9AAEA9] dark:text-muted-foreground">
-          Bài tập cần chấm — tất cả lớp
+          {copy.page.allClassesDivider}
         </span>
         <div className="h-px flex-1 bg-[#EEF3F1] dark:bg-muted" />
       </div>
@@ -926,7 +923,7 @@ const TutorGradesPage = () => {
           {/* ── Grade level cards ── */}
           <div>
             <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[#9AAEA9] dark:text-muted-foreground">
-              Khối lớp đang dạy — xem chương trình theo khối
+              {copy.page.gradeLevelsLabel}
             </p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {selectedGrades.map((grade) => (
@@ -939,7 +936,7 @@ const TutorGradesPage = () => {
           <div className="flex items-center gap-3">
             <div className="h-px flex-1 bg-[#EEF3F1] dark:bg-muted" />
             <span className="text-xs font-medium text-[#9AAEA9] dark:text-muted-foreground">
-              Bảng điểm theo lớp
+              {copy.page.scoreboardDivider}
             </span>
             <div className="h-px flex-1 bg-[#EEF3F1] dark:bg-muted" />
           </div>
@@ -950,30 +947,30 @@ const TutorGradesPage = () => {
               {
                 icon: <BookOpen className="size-5 text-[#0E9F8E] dark:text-[#2DD4BF]" />,
                 bg: "#E4F6EF",
-                label: "Tổng lớp học",
+                label: copy.page.statClasses,
                 value: classes.length,
-                suffix: "lớp",
+                suffix: copy.page.unitClass,
               },
               {
                 icon: <GraduationCap className="size-5 text-[#0E9F8E] dark:text-[#2DD4BF]" />,
                 bg: "#E4F6EF",
-                label: "Khối lớp",
+                label: copy.page.statGrades,
                 value: selectedGrades.length,
-                suffix: "khối",
+                suffix: copy.page.unitGrade,
               },
               {
                 icon: <Users className="size-5 text-blue-500" />,
                 bg: "#DBEAFE",
-                label: "Tổng học sinh",
+                label: copy.page.statStudents,
                 value: classes.reduce((s, c) => s + (c.studentCount ?? 0), 0),
-                suffix: "học sinh",
+                suffix: copy.page.unitStudent,
               },
               {
                 icon: <Award className="size-5 text-violet-500" />,
                 bg: "#EDE9FE",
-                label: "Bài tập đã nộp",
+                label: copy.page.statSubmitted,
                 value: exercisesTotal,
-                suffix: "bài",
+                suffix: copy.page.unitAssignment,
               },
             ].map((card) => (
               <div
@@ -1008,13 +1005,13 @@ const TutorGradesPage = () => {
             <div className="flex flex-col items-center justify-center rounded-xl border border-[#E7EEEC] dark:border-border bg-white dark:bg-card py-12 text-center">
               <BookOpen className="size-8 text-[#C5D5D1] dark:text-muted-foreground" />
               <p className="mt-3 text-sm text-[#9AAEA9] dark:text-muted-foreground">
-                Chưa có lớp học nào.
+                {copy.page.noClasses}
               </p>
               <Link
                 href="/classes"
                 className="mt-3 flex items-center gap-1 text-sm font-medium text-[#0E9F8E] dark:text-[#2DD4BF] hover:underline"
               >
-                Tạo lớp học <ChevronRight className="size-4" />
+                {copy.page.createClass} <ChevronRight className="size-4" />
               </Link>
             </div>
           ) : (
@@ -1023,14 +1020,15 @@ const TutorGradesPage = () => {
                 {classes.map((cls) => {
                   const active = (selectedClassId ?? classes[0]?.id) === cls.id;
                   return (
-                    <button
+                    <Button
                       key={cls.id}
                       type="button"
+                      variant="ghost"
                       onClick={() => setSelectedClassId(cls.id)}
                       className={cn(
-                        "flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition-all",
+                        "flex h-auto! w-auto! items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition-all",
                         active
-                          ? "border-[#0E9F8E] bg-[#0E9F8E] text-white shadow-sm"
+                          ? "border-[#0E9F8E] bg-[#0E9F8E] text-white shadow-sm hover:bg-[#0E9F8E]"
                           : "border-[#E7EEEC] dark:border-border bg-white dark:bg-card text-[#5c726d] dark:text-muted-foreground hover:border-[#0E9F8E]/40 hover:bg-[#F1FBF9] dark:hover:bg-primary-soft hover:text-[#0E9F8E] hover:dark:text-[#2DD4BF]",
                       )}
                     >
@@ -1046,7 +1044,7 @@ const TutorGradesPage = () => {
                       >
                         {cls.studentCount}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -1066,7 +1064,7 @@ const TutorGradesPage = () => {
                     className="flex items-center gap-1 text-xs font-medium text-[#0E9F8E] dark:text-[#2DD4BF] transition-colors hover:text-[#0B7A6D] hover:dark:text-[#5EEAD4]"
                   >
                     <BookOpen className="size-3.5" />
-                    Xem chương trình
+                    {copy.page.viewCurriculum}
                     <ChevronRight className="size-3.5" />
                   </Link>
                 </div>
@@ -1079,24 +1077,30 @@ const TutorGradesPage = () => {
           )}
 
           <div className="flex flex-wrap items-center gap-4 text-xs text-[#9AAEA9] dark:text-muted-foreground">
-            <span className="font-medium text-[#5c726d] dark:text-muted-foreground">Xếp loại:</span>
+            <span className="font-medium text-[#5c726d] dark:text-muted-foreground">
+              {copy.page.rankLegend}
+            </span>
             {[
               {
-                label: "Giỏi",
-                range: "≥ 8.0",
+                label: copy.rank.excellent,
+                range: copy.page.rankRange.excellent,
                 cls: "bg-emerald-50 text-emerald-700",
               },
               {
-                label: "Khá",
-                range: "6.5–7.9",
+                label: copy.rank.good,
+                range: copy.page.rankRange.good,
                 cls: "bg-blue-50 text-blue-700",
               },
               {
-                label: "TB",
-                range: "5.0–6.4",
+                label: copy.rank.average,
+                range: copy.page.rankRange.average,
                 cls: "bg-amber-50 text-amber-700",
               },
-              { label: "Yếu", range: "< 5.0", cls: "bg-red-50 text-red-600" },
+              {
+                label: copy.rank.weak,
+                range: copy.page.rankRange.weak,
+                cls: "bg-red-50 text-red-600",
+              },
             ].map((item) => (
               <span key={item.label} className="flex items-center gap-1.5">
                 <span
@@ -1114,7 +1118,7 @@ const TutorGradesPage = () => {
         </>
       )}
 
-      <UsageGuides steps={GRADES_USAGE_GUIDE_STEPS} />
+      <UsageGuides steps={usageSteps} />
     </div>
   );
 };

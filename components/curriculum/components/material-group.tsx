@@ -17,6 +17,8 @@ type MaterialGroupProps = {
   files: CurriculumLessonFile[];
   uploading: boolean;
   removingUrl: string | null;
+  /** Đang có thao tác tệp khác chạy (upload/xoá) — khoá mọi nút thêm/xoá tệp. */
+  busy?: boolean;
   onUpload: (file: File) => void;
   onRemove: (url: string) => void;
 };
@@ -28,6 +30,7 @@ export function MaterialGroup({
   files,
   uploading,
   removingUrl,
+  busy = false,
   onUpload,
   onRemove,
 }: MaterialGroupProps) {
@@ -42,7 +45,7 @@ export function MaterialGroup({
           ref={inputRef}
           type="file"
           className="hidden"
-          disabled={!canUploadFiles(role)}
+          disabled={busy || !canUploadFiles(role)}
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) onUpload(file);
@@ -55,6 +58,7 @@ export function MaterialGroup({
             variant="outline"
             size="sm"
             onClick={() => inputRef.current?.click()}
+            disabled={busy}
             loading={uploading}
             className="shrink-0 gap-1.5 h-10! px-5! w-max text-xs font-medium"
           >
@@ -81,6 +85,7 @@ export function MaterialGroup({
               file={f}
               code={groupCode}
               removing={removingUrl === f.url}
+              removeDisabled={busy && removingUrl !== f.url}
               onRemove={() => onRemove(f.url)}
             />
           ))}

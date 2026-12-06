@@ -17,9 +17,17 @@ import {
 } from "lucide-react";
 
 import { EditStudentDialog } from "@/components/students/edit-student-dialog";
-import { useStudentActions } from "@/lib/services/student.service";
+import {
+  STUDENTS_QUERY_KEY,
+  useStudentActions,
+} from "@/lib/services/student.service";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
-import { useExerciseActions } from "@/lib/services/exercise.service";
+import {
+  EXERCISES_QUERY_KEY,
+  useExerciseActions,
+} from "@/lib/services/exercise.service";
+import { CHAT_AVAILABLE } from "@/lib/chat/availability";
+import { Button } from "@/components/ui/button.ui";
 import { getErrorMessage } from "@/lib/axios";
 import { useStudentsCopy } from "@/hooks/useStudentsCopy.hook";
 import { useLocale } from "@/hooks/useLocale.hook";
@@ -27,12 +35,12 @@ import { mapApiToStudent } from "@/lib/students/map-api-student";
 import type { ExerciseDetail } from "@/types/session.types";
 import {
   DownloadFileRow,
-  EXERCISE_STATUS_META,
   StatusBadge,
   fmtDate,
   fmtDateTime,
 } from "@/components/sessions/session-shared";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.ui";
+import { useSessionStatusMeta } from "@/hooks/useSessionStatusMeta.hook";
 
 type Tab = "info" | "scores" | "sessions" | "files" | "progress";
 
@@ -58,14 +66,17 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default function StudentDetailPage() {
+  const { sessionMeta: SESSION_STATUS_META, exerciseMeta: EXERCISE_STATUS_META } = useSessionStatusMeta();
   const copy = useStudentsCopy();
   const params = useParams<{ id: string }>();
   const studentId = params.id;
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("info");
   const [editing, setEditing] = useState(false);
-  // PUT /students/:id is ADMIN-only on the gateway; TUTOR can view but not edit.
-  const isAdmin = useCurrentUserRole() === "ADMIN";
+  // PUT /students/:id allows ADMIN and TUTOR (TUTOR: own students only). The edit dialog locks
+  // address/parent fields for a TUTOR; BE enforces ownership.
+  const role = useCurrentUserRole();
+  const canManage = role === "ADMIN" || role === "TUTOR";
 
   const tabs = useMemo<{ id: Tab; label: string }[]>(
     () => [
@@ -83,6 +94,15 @@ export default function StudentDetailPage() {
       MALE: copy.detail.genderLabels.male,
       FEMALE: copy.detail.genderLabels.female,
       OTHER: copy.detail.genderLabels.other,
+    }),
+    [copy],
+  );
+
+  const relationshipLabel: Record<string, string> = useMemo(
+    () => ({
+      FATHER: copy.detail.relationshipLabels.FATHER,
+      MOTHER: copy.detail.relationshipLabels.MOTHER,
+      GUARDIAN: copy.detail.relationshipLabels.GUARDIAN,
     }),
     [copy],
   );
@@ -131,10 +151,11 @@ export default function StudentDetailPage() {
   );
 
   const invalidateStudent = () => {
-    queryClient.invalidateQueries({ queryKey: ["student-detail", studentId] });
+    // Keys must match the service: ["students","detail",id] and ["exercises", {...}].
     queryClient.invalidateQueries({
-      queryKey: ["student-exercises", studentId],
+      queryKey: [...STUDENTS_QUERY_KEY, "detail", studentId],
     });
+    queryClient.invalidateQueries({ queryKey: EXERCISES_QUERY_KEY });
   };
 
   if (studentLoading) {
@@ -177,23 +198,21 @@ export default function StudentDetailPage() {
           <span className="font-semibold text-[#16302b] dark:text-foreground">{student.name}</span>
         </nav>
         <div className="flex items-center gap-2.5">
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="flex items-center gap-2 rounded-lg border border-[#E7EEEC] dark:border-border bg-white dark:bg-card px-4 py-2 text-sm font-medium text-[#16302b] dark:text-foreground hover:bg-[#F3F7F5] dark:hover:bg-muted transition-colors shadow-sm"
-            >
+          {canManage && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil className="size-3.5" />
               {copy.detail.editProfile}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="flex items-center gap-2 rounded-lg bg-[#0E9F8E] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0b7a6d] transition-colors shadow-sm"
-          >
-            <MessageCircle className="size-3.5" />
-            {copy.detail.messageParent}
-          </button>
+          {/* Chat is served by tutor-service, not the gateway; hide the action while it is off. */}
+          {CHAT_AVAILABLE && (
+            <Button asChild size="sm">
+              <Link href="/discussions">
+                <MessageCircle className="size-3.5" />
+                {copy.detail.messageParent}
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -275,11 +294,12 @@ export default function StudentDetailPage() {
       {/* ── Tabs ── */}
       <div className="flex gap-0 border-b border-[#E7EEEC] dark:border-border">
         {tabs.map((t) => (
-          <button
+          <Button
             key={t.id}
             type="button"
+            variant="ghost"
             onClick={() => setTab(t.id)}
-            className={`relative px-5 py-2.5 text-sm font-medium transition-colors ${
+            className={`relative h-auto! w-auto! rounded-none! px-5! py-2.5! text-sm font-medium transition-colors hover:bg-transparent! ${
               tab === t.id
                 ? "text-[#0E9F8E] dark:text-[#2DD4BF]"
                 : "text-[#9AAEA9] dark:text-muted-foreground hover:text-[#16302b] dark:hover:text-foreground"
@@ -289,7 +309,7 @@ export default function StudentDetailPage() {
             {tab === t.id && (
               <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-[#0E9F8E]" />
             )}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -353,7 +373,11 @@ export default function StudentDetailPage() {
               />
               <InfoRow
                 label={copy.detail.infoLabels.relationship}
-                value={student.parentRelationship}
+                value={
+                  student.parentRelationship
+                    ? (relationshipLabel[student.parentRelationship] ?? student.parentRelationship)
+                    : student.parentRelationship
+                }
               />
               <InfoRow
                 label={copy.detail.infoLabels.phone}
@@ -373,7 +397,7 @@ export default function StudentDetailPage() {
               />
               <InfoRow
                 label={copy.detail.classesEnrolledLabel}
-                value={student.classCode}
+                value={String(student.classes?.length ?? 0)}
               />
             </div>
           </div>
@@ -548,7 +572,8 @@ export default function StudentDetailPage() {
             },
             {
               label: copy.detail.classesEnrolledLabel,
-              value: student.classCode || copy.detail.classCodeZero,
+              // Số lớp (đếm), không phải mã lớp (BUG-H5).
+              value: String(student.classes?.length ?? 0),
               sub: copy.detail.progress.classCountSub,
               color: "#F97316",
               icon: BookOpen,

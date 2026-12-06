@@ -2,14 +2,23 @@
 
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, RefreshCw, Search, SlidersHorizontal} from "lucide-react";
+import {
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { getErrorMessage } from "@/lib/axios";
-import { useAdminTutors } from "@/hooks/useAdminUsers.hook";
+import { useAllAdminTutors } from "@/hooks/useAdminUsers.hook";
 import { useAllClassesCopy } from "@/hooks/useAllClassesCopy.hook";
 import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
-import { useClassActions, invalidateClassRelatedQueries } from "@/lib/services/class.service";
+import {
+  useClassActions,
+  invalidateClassRelatedQueries,
+} from "@/lib/services/class.service";
 import { currentPersonName } from "@/lib/format/person-name";
 import { cn } from "@/lib/utils";
 import { AddClassDialog } from "@/components/all-classes/add-class-dialog";
@@ -42,7 +51,8 @@ const CELL = "px-4 py-3.5";
 /** Pill colors per class status (same palette as the class list legend). */
 const STATUS_BADGE: Record<ClassStatus, string> = {
   OPEN: "bg-[#E4F6EF] dark:bg-primary-light text-[#0B7A6D] dark:text-[#5EEAD4]",
-  UPCOMING: "bg-[#F3F4F6] dark:bg-muted text-[#4B5563] dark:text-muted-foreground",
+  UPCOMING:
+    "bg-[#F3F4F6] dark:bg-muted text-[#4B5563] dark:text-muted-foreground",
   CLOSED: "bg-[#FEE2E2] dark:bg-[#ef4444]/15 text-[#DC2626] dark:text-red-400",
 };
 
@@ -69,7 +79,7 @@ export function AllClassesList() {
     setPage(1);
   };
 
-  const { data: tutorsRaw } = useAdminTutors({ page: 1, limit: 100 });
+  const { data: tutorsRaw } = useAllAdminTutors();
   const tutorName = useMemo(() => {
     const map = new Map<string, string>();
     for (const t of tutorsRaw?.tutors ?? []) {
@@ -212,56 +222,74 @@ export function AllClassesList() {
       width: "140px",
       headerClassName: `${HEAD}`,
       cellClassName: CELL,
-      render: (row) => (
-        <div className="flex items-center justify-end gap-1.5">
-          <ClassStatusMenu
-            status={(row.status ?? "OPEN") as ClassStatus}
-            statusLabel={copy.status}
-            onChangeStatus={(next) => handleChangeStatus(row.id, next)}
-            disabled={statusUpdating}
-            ariaLabel={copy.rowActions.changeStatus}
-            triggerIcon={RefreshCw}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            title={copy.rowActions.edit}
-            aria-label={copy.rowActions.edit}
-            onClick={() =>
-              setEditingClass({
-                id: row.id,
-                tutorId: row.tutorId ?? null,
-                maxStudents: row.maxStudents ?? 10,
-                name: row.name,
-                subject: row.subject,
-                feePerSession: Number(row.tuition ?? 0),
-                description: row.description ?? "",
-                status: row.status ?? "OPEN",
-                curriculumId: row.curriculumId ?? "",
-                format: row.format ?? "",
-                location: row.location ?? "",
-                startTime: row.startTime ?? "",
-                endTime: row.endTime ?? "",
-              })
-            }
-            className="text-muted-foreground hover:text-primary"
-          >
-            <Pencil className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            title={copy.rowActions.delete}
-            aria-label={copy.rowActions.delete}
-            onClick={() => setDeletingClass({ id: row.id, name: row.name })}
-            className="text-muted-foreground hover:text-destructive"
-          >
-            <DeleteIcon />
-          </Button>
-        </div>
-      ),
+      render: (row) => {
+        const hasStudents = (row.students ?? []).length > 0;
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            <ClassStatusMenu
+              status={(row.status ?? "OPEN") as ClassStatus}
+              statusLabel={copy.status}
+              onChangeStatus={(next) => handleChangeStatus(row.id, next)}
+              disabled={statusUpdating}
+              ariaLabel={copy.rowActions.changeStatus}
+              triggerIcon={RefreshCw}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              title={copy.rowActions.edit}
+              aria-label={copy.rowActions.edit}
+              onClick={() =>
+                setEditingClass({
+                  id: row.id,
+                  tutorId: row.tutorId ?? null,
+                  maxStudents: row.maxStudents ?? 10,
+                  name: row.name,
+                  subject: row.subject,
+                  feePerSession: Number(row.tuition ?? 0),
+                  description: row.description ?? "",
+                  status: row.status ?? "OPEN",
+                  curriculumId: row.curriculumId ?? "",
+                  format: row.format ?? "",
+                  location: row.location ?? "",
+                  startTime: row.startTime ?? "",
+                  endTime: row.endTime ?? "",
+                })
+              }
+              className="text-muted-foreground hover:text-primary"
+            >
+              <Pencil className="size-3.5" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              // Lớp còn học sinh thì BE từ chối xoá: vẫn bấm được để hiện lý do.
+              title={
+                hasStudents
+                  ? copy.rowActions.deleteBlocked
+                  : copy.rowActions.delete
+              }
+              aria-label={
+                hasStudents
+                  ? copy.rowActions.deleteBlocked
+                  : copy.rowActions.delete
+              }
+              onClick={() => {
+                if (hasStudents) {
+                  toast.error(copy.rowActions.deleteBlocked);
+                  return;
+                }
+                setDeletingClass({ id: row.id, name: row.name });
+              }}
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <DeleteIcon />
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 

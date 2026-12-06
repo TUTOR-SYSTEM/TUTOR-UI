@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Dialog } from "@/components/ui/dialog-form.ui";
 import { Input } from "@/components/ui/input.ui";
+import { Label } from "@/components/ui/label.ui";
 import { DatePicker } from "@/components/ui/date-picker.ui";
 import { TimePicker } from "@/components/ui/time-picker.ui";
 import { Select, type SelectOption } from "@/components/ui/select.ui";
@@ -17,7 +18,7 @@ import {
   apiGetNextSessionNumber,
   SESSIONS_QUERY_KEY,
 } from "@/lib/services/session.service";
-import { useClassActions } from "@/lib/services/class.service";
+import { useAllClasses } from "@/lib/services/class.service";
 import { useScheduleCopy } from "@/hooks/useScheduleCopy.hook";
 import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
 import { useQueryClient } from "@tanstack/react-query";
@@ -58,10 +59,10 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-medium text-foreground">
+      <Label className="text-sm font-medium text-foreground">
         {label}
         {required && <span className="ml-0.5 text-destructive">*</span>}
-      </label>
+      </Label>
       {children}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
@@ -121,10 +122,7 @@ export function ScheduleFormDialog({ open, onClose, session }: ScheduleFormDialo
   }, [open, session, reset]);
 
   /* class list */
-  const { data: classesRaw } = useClassActions({
-    list: { limit: 100 },
-    listOptions: { enabled: open },
-  }).list;
+  const { data: classesRaw } = useAllClasses(open);
 
   const classOptions = useMemo(() => {
     const classes = (classesRaw?.classes ?? []) as { id: string; name: string; code: string }[];
@@ -142,17 +140,18 @@ export function ScheduleFormDialog({ open, onClose, session }: ScheduleFormDialo
     const startAt = new Date(`${values.date}T${values.startTime}:00`).toISOString();
     const endAt = new Date(`${values.date}T${values.endTime}:00`).toISOString();
 
-    const fields = {
-      title: values.title.trim() || undefined,
-      description: values.description.trim() || undefined,
-      location: values.location.trim() || undefined,
-      startAt,
-      endAt,
-    };
-
     if (isEditing && session) {
+      // Khi sửa: gửi chuỗi rỗng (không phải undefined) để BE ghi đè giá trị cũ đã bị xoá.
+      // `classId` không gửi — `updateSessionSchema` không nhận field này.
       update.mutate(
-        { id: session.id, ...fields },
+        {
+          id: session.id,
+          title: values.title.trim(),
+          description: values.description.trim(),
+          location: values.location.trim(),
+          startAt,
+          endAt,
+        },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
@@ -165,6 +164,13 @@ export function ScheduleFormDialog({ open, onClose, session }: ScheduleFormDialo
         },
       );
     } else {
+      const fields = {
+        title: values.title.trim() || undefined,
+        description: values.description.trim() || undefined,
+        location: values.location.trim() || undefined,
+        startAt,
+        endAt,
+      };
       let sessionNumber: number;
       try {
         sessionNumber = await apiGetNextSessionNumber(values.classId);
@@ -220,25 +226,31 @@ export function ScheduleFormDialog({ open, onClose, session }: ScheduleFormDialo
                 onValueChange={field.onChange}
                 placeholder={copy.form.classPlaceholder}
                 invalid={!!errors.classId}
+                disabled={isEditing}
               />
             )}
           />
+          {isEditing && (
+            <p className="text-xs text-muted-foreground">
+              {copy.form.classLockedHint}
+            </p>
+          )}
         </Field>
 
         {/* Title */}
-        <Field label="Tiêu đề buổi học">
+        <Field label={copy.form.titleLabel}>
           <Input
             {...register("title")}
-            placeholder="VD: Buổi 3 – Ôn tập chương 1"
+            placeholder={copy.form.titlePlaceholder}
           />
         </Field>
 
         {/* Date */}
-        <Field label="Ngày học" required error={errors.date?.message}>
+        <Field label={copy.form.dateLabel} required error={errors.date?.message}>
           <Controller
             name="date"
             control={control}
-            rules={{ required: "Vui lòng chọn ngày học" }}
+            rules={{ required: copy.form.errDateRequired }}
             render={({ field }) => (
               <DatePicker
                 value={field.value ?? ""}
@@ -299,10 +311,10 @@ export function ScheduleFormDialog({ open, onClose, session }: ScheduleFormDialo
         </Field>
 
         {/* Description */}
-        <Field label="Mô tả">
+        <Field label={copy.form.descriptionLabel}>
           <Input
             {...register("description")}
-            placeholder="Mô tả ngắn về buổi học..."
+            placeholder={copy.form.descriptionPlaceholder}
           />
         </Field>
       </form>

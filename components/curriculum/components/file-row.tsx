@@ -23,9 +23,17 @@ type FileRowProps = {
   code: string;
   onRemove: () => void;
   removing: boolean;
+  /** Khoá nút xoá khi một thao tác tệp khác đang chạy. */
+  removeDisabled?: boolean;
 };
 
-export function FileRow({ file, code, onRemove, removing }: FileRowProps) {
+export function FileRow({
+  file,
+  code,
+  onRemove,
+  removing,
+  removeDisabled = false,
+}: FileRowProps) {
   const { detail: t } = useCurriculumCopy();
   const [downloading, setDownloading] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -105,7 +113,7 @@ export function FileRow({ file, code, onRemove, removing }: FileRowProps) {
           variant="ghost"
           size="icon-sm"
           onClick={onRemove}
-          disabled={removing}
+          disabled={removing || removeDisabled}
           aria-label={t.file.removeAriaLabel}
           className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 text-rose-500 hover:bg-rose-100 dark:border-rose-800/50 dark:bg-rose-950/30 dark:text-rose-400"
         >

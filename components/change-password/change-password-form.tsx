@@ -43,7 +43,7 @@ export function ChangePasswordForm() {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  // Cùng quy tắc với gateway: 8–20 ký tự + đủ 4 nhóm; thêm kiểm tra mật khẩu mới ≠ mật khẩu cũ.
+  // Cùng quy tắc với gateway: 8–100 ký tự + đủ 4 nhóm; thêm kiểm tra mật khẩu mới ≠ mật khẩu cũ.
   const schema = useMemo(() => createMustChangePasswordSchema(copy.validation), [copy.validation]);
 
   const {

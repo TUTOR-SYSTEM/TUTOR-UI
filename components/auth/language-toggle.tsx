@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale } from "@/hooks/useLocale.hook";
+import { Button } from "@/components/ui/button.ui";
 import { cn } from "@/lib/utils";
 import type { Language } from "@/types";
 
@@ -23,21 +24,23 @@ export function LanguageToggle() {
       {languageOrder.map((lang) => {
         const active = language === lang;
         return (
-          <button
+          <Button
             key={lang}
             type="button"
+            variant="ghost"
+            size="icon-xs"
             onClick={() => setLocale(lang)}
             aria-pressed={active}
             title={languageToggleCopy[lang].label}
             className={cn(
-              "rounded-full px-2.5 py-1 transition",
+              "h-auto! w-auto! rounded-full px-2.5 py-1 text-xs font-semibold transition hover:bg-transparent!",
               active
-                ? "bg-white text-primary shadow-sm dark:bg-card"
+                ? "bg-white! text-primary shadow-sm hover:bg-white! dark:bg-card! dark:hover:bg-card!"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
             {languageToggleCopy[lang].code}
-          </button>
+          </Button>
         );
       })}
     </div>

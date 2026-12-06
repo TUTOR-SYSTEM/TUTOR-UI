@@ -74,11 +74,13 @@ Guard chỉ là lớp chặn phía client; quyền thật do BE quyết định.
 
 **F-A3. Quản lý phụ huynh** — `/parents` — danh sách, thêm, sửa, xóa, đặt mật khẩu. Dialog nằm inline trong `parents-page.tsx`.
 - API: `GET/POST /admin/parents` · `PUT/DELETE /admin/parents/:id` · `PUT /admin/parents/:id/password`.
+- Giới tính: dialog thêm mặc định **Nam (`MALE`)** và luôn gửi `gender`. BE `createParentSchema` (user-service + gateway) chấp nhận `gender` tùy chọn `MALE|FEMALE|OTHER`; gửi chuỗi rỗng bị 422.
 - Không có khóa/mở khóa ở trang này.
 
 **F-A4. Quản lý người dùng (mọi role)** — `/users` — không có trong menu, chỉ vào bằng URL.
 - Lọc theo tab role; tạo người dùng với role tự chọn; sửa; xóa; bật/tắt trạng thái.
 - API: `GET/POST /users` · `PUT/DELETE /users/:id` · `PUT /users/:id/status` ({isActive}).
+- Dialog thêm có trường Giới tính, mặc định **Nam (`MALE`)**, luôn gửi `gender` (trước đây không gửi → gateway điền `''` → user-service 422). Vai trò PARENT tạo được qua đây.
 - Không cho tự khóa/tự xóa chính mình.
 - Ghi chú: chồng chéo với F-A2, F-A3, F-A5.
 
@@ -86,7 +88,7 @@ Guard chỉ là lớp chặn phía client; quyền thật do BE quyết định.
 - Danh sách có tìm kiếm; cột "Gia sư" và "Mã lớp" (TUTOR thấy "Tên lớp").
 - Thêm học sinh **có gán gia sư** (bắt buộc); sửa (đổi gia sư được); xóa; đặt mật khẩu; chọn hoặc tạo phụ huynh; gán/gỡ lớp.
 - API: `GET /students` · `GET /students/parents` · `GET /students/get-student-code` · `POST /students` · `PUT /students/:id` · `DELETE /students/:id` · `PUT /students/:id/password` · `POST /classes/:id/students` · `DELETE /classes/:id/students/:studentId` · upload `POST /upload`.
-- ⚠️ Xóa học sinh có nhánh **xóa luôn phụ huynh** (`students/page.tsx:261-280`, gọi `deleteParent`). Nếu phụ huynh còn con khác thì mất dữ liệu của con kia. Cần BE/UI xác nhận.
+- Xóa học sinh **chỉ xóa học sinh**, không xóa phụ huynh (phụ huynh có thể dùng chung cho nhiều con; xóa tài khoản phụ huynh làm riêng ở `/parents`). Dialog xóa không cảnh báo về phụ huynh.
 - Ghi chú: hook `useAdminUsers.hook.ts` có bộ `/admin/students` song song với `/students`.
 
 **F-A6. Tất cả lớp** — `/classes` (màn `AllClassesList`).
@@ -199,7 +201,7 @@ Route vào được nhưng không có trong menu: `/sessions`, `/fees`.
 - API: `GET /sessions?limit=100` · `GET /exercises`.
 
 **F-S7. Học phí của tôi** — `/fees` (`FamilyFeesPage`, chỉ xem) 👀.
-- Lịch sử học phí; bấm dòng mở dialog QR VietQR (tài khoản ngân hàng hardcode trong `tuition-pay-dialog.tsx:67-69`, ảnh QR lấy từ `img.vietqr.io`).
+- Lịch sử học phí; bấm dòng mở dialog chi tiết. Thông tin tài khoản nhận học phí do gia sư cấu hình (`GET/PUT /settings/payment`); dialog của phụ huynh/học sinh chưa có API lấy tài khoản của gia sư nên hướng dẫn liên hệ gia sư.
 - Hệ thống không xác nhận thanh toán; gia sư làm việc đó.
 - API: `GET /tuitions` · `GET /tuitions/summary`.
 
@@ -298,7 +300,7 @@ Route vào được nhưng không có trong menu: `/sessions`, `/fees`.
 |---|---|
 | Auth | `/auth/login`, `/auth/login/user-code`, `/auth/register`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/refresh`, `/auth/logout`, `/auth/google`, `/auth/facebook` |
 | User | `/users` (GET/POST/PUT/DELETE), `/users/:id`, `/users/:id/status`, `/users/detail-user`, `/users/change-password`, `/users/get-by-field`, `/users/grades` ⚠️ |
-| Admin | `/admin/tutors`, `/admin/parents` (+ `/:id`, `/:id/password`), `/admin/students` (bộ trùng) |
+| Admin | `/admin/tutors`, `/admin/parents` (+ `/:id`, `/:id/password`). `/admin/students` không còn dùng ở FE (dùng `/students`) |
 | Học sinh | `/students` (+ `/:id`, `/:id/password`, `/parents`, `/get-student-code`, `/my-children`) |
 | Lớp | `/classes` (+ `/:id`, `/generate-code`, `/:id/students`, `/:id/watches`, `/:id/materials`, `/class/…`) |
 | Buổi học | `/sessions` (+ `/:id`, `/bulk`, `/class/:classId`) |
@@ -332,23 +334,25 @@ Route vào được nhưng không có trong menu: `/sessions`, `/fees`.
 
 | # | Mức | Vấn đề | Vị trí | Trạng thái kiểm chứng |
 |---|---|---|---|---|
-| 1 | Cao | Xóa học sinh kéo theo xóa phụ huynh (có thể mất dữ liệu con khác) | `app/(app)/students/page.tsx:261-280` | ✅ đã đọc code |
-| 2 | Cao | Nút Thêm/Sửa/Xóa lịch hiện cho STUDENT và PARENT | `app/(app)/schedule/page.tsx` (không có kiểm role; nút Thêm ~dòng 603) | ✅ đã xác nhận |
-| 3 | Cao | `/discussions` hiện trong menu 3 role nhưng đang tắt | `lib/chat/availability.ts` | ✅ |
-| 4 | Trung bình | Học phí của PARENT tắt dù `/students/my-children` đã có | `components/fees/family-fees-page.tsx:62-97` | báo cáo agent, chưa đọc lại |
-| 5 | Trung bình | Link chết `/classes/:id/students` | `components/classes/page/class-detail-page.tsx:674` | ✅ đã xác nhận (không có route) |
-| 6 | Trung bình | Tab grades của gia sư dựa vào `GET /users/grades` chưa có ở gateway | `components/grades/grades-page.tsx:841`, `lib/services/user.service.ts:110-114` | báo cáo agent |
-| 7 | Trung bình | Dropdown và danh sách bị cắt ở 100 bản ghi (gia sư, lớp, học phí, buổi để suy bài tập) | nhiều nơi | báo cáo agent |
-| 8 | Trung bình | Hai bộ endpoint trùng: `/students` vs `/admin/students`; `/users` vs `/admin/tutors`; hai trang chi tiết buổi | `useAdminUsers.hook.ts`, `sessions/[id]` và `classes/[id]/sessions/[sid]` | ✅ |
-| 9 | Trung bình | Cổng phụ huynh: "con" xác định bằng hai cách khác nhau (`my-children` và `s.parent?.id === viewerId`) | grades vs classes/session-detail | báo cáo agent |
-| 10 | Trung bình | Widget AI hiện cho ADMIN trong khi `/ai-chat` chặn ADMIN | `components/ai-chat/ai-analysis-widget.tsx` | báo cáo agent, chưa xác nhận |
-| 11 | Thấp | Dashboard không có nhánh riêng cho ADMIN/PARENT; nhãn mang ngữ cảnh gia sư | `app/(app)/page.tsx` | báo cáo agent |
-| 12 | Thấp | Panel Thông báo trong Cài đặt là công cụ tĩnh, không lưu | `components/settings/notifications-panel.tsx` | ✅ |
-| 13 | Thấp | Hardcode tiếng Việt ngoài i18n (`session-detail`, `exercise-submit`, `parent-portal-view`, `family-fees`), vi phạm `i18n-copy.md` | nhiều | báo cáo agent |
-| 14 | Thấp | Modal tạo lớp hardcode `totalSessions = 0`, `totalTuition = 0` | `create-class-modal.tsx:158` | ✅ (TODO trong code) |
-| 15 | Thấp | Chương trình học: xóa chương gọi `axiosInstance` thô | `curriculum-detail-page.tsx:68` | ✅ |
-| 16 | Bảo mật | `/api/jev/*` không xác thực token thật | `app/api/jev/*/route.ts` | báo cáo agent |
-| 17 | Thấp | Menu không có `/users`, `/reports` dù route cho phép ADMIN | `app-sidebar.tsx` | ✅ |
+| 1 | Cao (đã sửa) | Xóa học sinh kéo theo xóa phụ huynh (có thể mất dữ liệu con khác) — đã bỏ bước xóa phụ huynh khỏi luồng xóa học sinh; đã xác nhận trên UI: xóa học sinh thử, phụ huynh dùng chung vẫn còn | `app/(app)/students/page.tsx` (`handleDelete`), `components/students/delete-student-dialog.tsx` | ✅ đã sửa và kiểm tra trên UI |
+| 2 | Cao (đã sửa) | Nút Thêm/Sửa/Xóa lịch hiện cho STUDENT và PARENT — đã chỉ hiện cho TUTOR (`canManage`) | `app/(app)/schedule/page.tsx` | ✅ đã sửa; đã kiểm tra trên UI với STUDENT (không còn nút Thêm) |
+| 3 | Cao (đã sửa) | `/discussions` hiện trong menu 3 role nhưng chat đang tắt (`CHAT_AVAILABLE = false`). Sửa: ẩn mục Tin nhắn khỏi menu khi chat chưa khả dụng (`components/layout/app-sidebar.tsx`); route `/discussions` vẫn hiển thị trạng thái chưa khả dụng | `components/layout/app-sidebar.tsx`, `lib/chat/availability.ts` | ✅ đã sửa; ⚠️ kiểm tra bằng đọc code, chưa mở menu TUTOR/STUDENT/PARENT trên UI |
+| 4 | Trung bình (đã sửa) | Học phí của PARENT tắt dù `/students/my-children` đã có — nay lấy con từ `/students/my-children` | `components/fees/family-fees-page.tsx` | ✅ đã sửa; chưa kiểm tra trên UI với PARENT |
+| 5 | Trung bình (đã sửa) | Link chết `/classes/:id/students` — đổi sang `/classes/:id` | `components/classes/page/class-detail-page.tsx:674` | ✅ đã sửa (đã xác nhận trước đó: không có route) |
+| 6 | Trung bình (đã sửa) | Tab grades của gia sư dựa vào `GET /users/grades` chưa có ở gateway — đã thêm route ở gateway (`/api/users/grades`) và RPC `user.getMyGrades` ở service user | `components/grades/grades-page.tsx`, `lib/services/user.service.ts`; BE: `gateway/src/features/user/user.controller.ts`, `user/src/features/user/user.{service,rpc.controller}.ts` | ✅ đã sửa; BE trả 200 `data: []` với tài khoản STUDENT; chưa kiểm tra với TUTOR có khối |
+| 7 | Trung bình (đã sửa) | Dropdown và danh sách bị cắt ở 100 bản ghi. BE giới hạn `limit` tối đa 100 mỗi trang, nên thêm `useGetAll` (`lib/axios/query.ts`) lặp trang đến hết `totalPages`. Áp dụng cho: gia sư (`useAllAdminTutors`: dialog thêm học sinh, danh sách lớp), lớp (`useAllClasses`: dialog thêm học sinh, dialog lịch, bộ lọc lớp ở `/students`, `/fees`), học phí (`useAllTuitions`: `/fees`), buổi học (`useAllSessions`: `/schedule`, bài tập của học sinh), bài nộp theo học sinh (`useAllExercises`). Hình dạng payload giữ nguyên nên component không đổi | `lib/axios/query.ts`, `lib/services/{class,tuition,session,exercise}.service.ts`, `hooks/useAdminUsers.hook.ts`, `components/fees/fees-page.tsx`, `components/students/add-student-dialog.tsx`, `components/all-classes/all-classes-list.tsx`, `components/schedule/schedule-form-dialog.tsx`, `app/(app)/schedule/page.tsx`, `app/(app)/students/page.tsx`, `components/practice/student-assignments-view.tsx` | ✅ đã sửa; tsc và eslint sạch (0 lỗi); ⚠️ trên UI chỉ kiểm dropdown gia sư (3 mục) với ADMIN; `/fees` không mở được bằng ADMIN; nhánh lặp nhiều trang (>100 bản ghi) chưa được kiểm chứng vì dữ liệu hiện < 100 |
+| 8 | Trung bình (đã sửa một phần) | (a) Bỏ `/admin/students`, dùng `/students` — đã xóa 4 hook không dùng; (b) gia sư không tạo/sửa/xóa qua `/users` — dialog không có role TUTOR, dòng TUTOR ở `/users` khóa sửa/xóa/đổi trạng thái, quản lý ở `/admin/tutors`; (c) hai trang chi tiết buổi giữ cả hai, phân theo role (`/sessions/[id]` và `/classes/[id]/sessions/[sid]`) | `hooks/useAdminUsers.hook.ts`, `components/users/*`, `sessions/[id]`, `classes/[id]/sessions/[sid]` | ✅ (a), (b) đã sửa; eslint/tsc sạch; ⚠️ chưa kiểm tra trên UI; (c) giữ nguyên theo quyết định |
+| 9 | Trung bình (đã sửa) | Cổng phụ huynh: "con" xác định bằng hai cách khác nhau (`my-children` và `s.parent?.id === viewerId`). Sửa: lớp và buổi học (`class-detail-watch-page`, `session-detail-watch-page`) lấy con từ `GET /students/my-children` như học phí/bài tập; query này chỉ bật khi role là PARENT (`useParentPortalActions({ childrenEnabled })`) | `components/classes/page/class-detail-watch-page.tsx`, `components/classes/page/session-detail-watch-page.tsx`, `lib/services/parent-portal.service.ts` | ✅ đã sửa; ⚠️ chưa kiểm tra trên UI với PARENT (không có tài khoản PARENT có con đã vào lớp) |
+| 10 | Trung bình (đã sửa) | Widget AI hiện cho ADMIN trong khi `/ai-chat` chặn ADMIN. Sửa: widget chỉ mount khi role nằm trong `AI_CHAT_ROLES` (cùng nguồn với `ROUTE_ACCESS` của `/ai-chat`) | `components/ai-chat/ai-analysis-widget.tsx`, `lib/rbac/route-access.ts` | ✅ đã sửa và kiểm tra trên UI với ADMIN (không còn nút Phân tích AI) |
+| 11 | Thấp | Dashboard không có nhánh riêng cho ADMIN/PARENT; nhãn mang ngữ cảnh gia sư. Ghi chú: BE `tutor/src/features/dashboard/dashboard.service.ts` dùng `tutorClassScope` cho mọi role không phải STUDENT, nên ADMIN và PARENT nhận số liệu gia sư (không phải số liệu toàn hệ thống hoặc theo con). Cần đổi phạm vi dữ liệu ở BE trước khi làm nhánh FE | `app/(app)/page.tsx`, `tutor/src/features/dashboard/dashboard.service.ts` | ❌ chưa sửa (cần quyết định phạm vi dữ liệu ADMIN/PARENT) |
+| 12 | Thấp | Panel Thông báo trong Cài đặt là công cụ tĩnh, không lưu | `components/settings/notifications-panel.tsx` | ❌ chưa sửa |
+| 13 | Thấp | Hardcode tiếng Việt ngoài i18n (`session-detail`, `exercise-submit`, `parent-portal-view`, `family-fees`), vi phạm `i18n-copy.md` | nhiều | ✅ đã sửa (vi/en dictionary + hook) cho luồng buổi học và các page liên quan: `sessions/session-detail-view`, `classes/page/session-detail-page`, `classes/page/exercise-submit-page`, `classes/page/class-detail-watch-page`, `classes/page/session-detail-watch-page`, `sessions/student-session-detail`, `classes/page/session-submissions-page`, `classes/components/exercise-grade-workspace`, `classes/components/class-location-hint`, `family-fees-page`, `parent-portal-view`. Trạng thái badge (`session-shared` → `hooks/useSessionStatusMeta`), định dạng ngày/giờ và tiền (`lib/i18n/locale-tag`) và tiêu đề tab (`hooks/useDocumentTitle`) theo ngôn ngữ. Đã xác minh trên UI, vi + en: STUDENT (`sessions/[id]`, `classes/[id]`, `classes/[id]/sessions/[sessionId]`, `…/exercise`); TUTOR (`classes/[id]/sessions/[sessionId]`, `…/submissions`, `…/submissions/[exerciseId]`, `sessions/[id]`). Chưa xác minh: `family-fees`, `parent-portal-view` (cần PARENT). `session-detail-watch-page` và `student-session-detail` không route nào dùng. Còn sót ngoài phạm vi: ô ngày của `DatePicker` hiển thị `dd/mm/yyyy` cố định; metadata tiêu đề của các trang khác (`Bài nộp của học sinh`…) vẫn tiếng Việt ở trang chưa dùng `useDocumentTitle`; tên gia sư `—` khi dữ liệu thiếu; đơn vị `đ` và regex `kiểm tra` có chủ đích |
+| 14 | Thấp (đã sửa) | Modal tạo lớp hardcode `totalSessions = 0`, `totalTuition = 0` — tổng buổi và học phí không bao giờ hiện. Sửa: tổng buổi = số ngày trong [ngày bắt đầu, ngày kết thúc] có thứ khớp lịch đã chọn (T2..CN → `Date.getDay()`); học phí = học phí/buổi × tổng buổi | `components/classes/dialog/create-class-modal.tsx` | ✅ đã sửa; logic đếm kiểm bằng script với 4 ca mẫu (kết quả đúng); ⚠️ chưa kiểm tra trên UI bước 3 |
+| 15 | Thấp | Chương trình học: xóa chương gọi `axiosInstance` thô | `curriculum-detail-page.tsx:68` | ✅ đã sửa: xóa chương dùng `useChapterActions().delete` (chưa kiểm tra trên UI với TUTOR) |
+| 16 | Bảo mật | `/api/jev/*` không xác thực token thật | `app/api/jev/*/route.ts` | ✅ đã sửa: `classify`/`triage` xác thực token bằng gateway (`/users/detail-user`); token giả trả 401 |
+| 17 | Thấp | Menu không có `/users`, `/reports` dù route cho phép ADMIN | `app-sidebar.tsx` | ✅ đã sửa: menu ADMIN có Người dùng và Báo cáo (chưa kiểm tra trên UI với ADMIN) |
+| 18 | Cao (đã sửa) | Tạo tài khoản qua `/users` và `/parents` trả 422 "Dữ liệu không hợp lệ". Nguyên nhân gốc: FE không gửi giới tính nên gateway điền `gender = ''`, user-service chỉ nhận `MALE\|FEMALE\|OTHER` (lỗi trên `/users`); `/admin/parents` có schema `.strict()` không khai báo `gender` (lỗi trên `/parents`). Sửa: FE mặc định Nam và gửi `gender` ở cả hai dialog (`components/users/create-user-dialog.tsx`, `components/parents/parents-page.tsx`, type `CreateManagedUserPayload.gender`); BE thêm `gender` optional vào `createParentSchema` (`user/src/packages/entities/admin/admin.schema.ts`, `gateway/src/packages/entities/admin/admin.schema.ts`) | `components/users/create-user-dialog.tsx`, `components/parents/parents-page.tsx`, `types/user.types.ts`; BE: `user/src/packages/entities/admin/admin.schema.ts`, `gateway/src/packages/entities/admin/admin.schema.ts` | ✅ đã sửa và kiểm tra trên UI: `/users` (PARENT) 201 với `gender: MALE`; `/parents` 201 với `gender: MALE`; Zod trên cả hai service: `''` bị từ chối, bỏ trống và `MALE` đều OK. Chưa chạy `tsc` cho BE |
+| 19 | Thấp (đã sửa) | `/users` trả `phone: null` dù payload có số điện thoại. Nguyên nhân: `createUserSchema` ở gateway không khai báo `phone`, Zod strip field này trước khi gửi sang user-service. Sửa: thêm `phone` (trim, max 20, optional) vào schema gateway | `gateway/src/packages/entities/user/user.schema.ts` | ✅ đã sửa và kiểm tra trên UI: tạo STUDENT qua `/users` với `0900000501` → 201, `phone` được lưu |
 
 Ghi chú về mâu thuẫn giữa các nguồn: báo cáo về trang Lịch ghi lịch dựng từ `GET /sessions` còn báo cáo khác ghi `GET /schedules`. Cả hai đều đúng một phần: lưới lịch dùng `/sessions`, dialog lịch lặp dùng `/schedules`.
 

@@ -30,6 +30,9 @@ import type {
   LearningReportSummary,
 } from "@/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.ui";
+import { Input } from "@/components/ui/input.ui";
+import { Pagination } from "@/components/ui/pagination.ui";
+import { useReportsCopy } from "@/hooks/useReportsCopy.hook";
 
 const PAGE_SIZE = 8;
 
@@ -57,6 +60,7 @@ function ProgressBar({ value }: { value: number }) {
 }
 
 export function ReportsPage() {
+  const copy = useReportsCopy();
   const role = useCurrentUserRole();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -116,10 +120,10 @@ export function ReportsPage() {
           <ShieldOff className="size-6 text-[#E85D24] dark:text-[#FF9A6C]" />
         </span>
         <h2 className="text-lg font-bold text-[#16302b] dark:text-foreground">
-          Không có quyền truy cập
+          {copy.accessDenied.title}
         </h2>
         <p className="max-w-sm text-sm text-[#8AA09B] dark:text-muted-foreground">
-          Chỉ quản trị viên mới có thể xem báo cáo học tập.
+          {copy.accessDenied.body}
         </p>
       </div>
     );
@@ -127,22 +131,22 @@ export function ReportsPage() {
 
   const statTiles = [
     {
-      label: "Lớp đang hoạt động",
+      label: copy.stats.activeClasses,
       value: summary ? String(summary.activeClasses) : "—",
       icon: BookText,
     },
     {
-      label: "Tỉ lệ điểm danh TB",
+      label: copy.stats.attendanceRate,
       value: summary ? `${summary.avgAttendanceRate}%` : "—",
       icon: CalendarCheck,
     },
     {
-      label: "Tiến độ giáo trình TB",
+      label: copy.stats.curriculumProgress,
       value: summary ? `${summary.avgCurriculumProgress}%` : "—",
       icon: BookText,
     },
     {
-      label: "Tỉ lệ nộp bài",
+      label: copy.stats.submissionRate,
       value: summary ? `${summary.submissionRate}%` : "—",
       icon: ClipboardCheck,
     },
@@ -152,15 +156,17 @@ export function ReportsPage() {
     <div className="flex flex-col gap-5">
       {/* ── Header ── */}
       <div>
-        <h1 className="text-2xl font-bold text-[#16302b] dark:text-foreground">Báo cáo học tập</h1>
+        <h1 className="text-2xl font-bold text-[#16302b] dark:text-foreground">
+          {copy.header.title}
+        </h1>
         <p className="mt-1 text-sm text-[#8AA09B] dark:text-muted-foreground">
-          Tổng quan tiến độ, điểm danh và kết quả học tập theo từng lớp.
+          {copy.header.subtitle}
         </p>
       </div>
 
       {isSummaryError && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-600">
-          Không tải được dữ liệu tổng quan báo cáo. Vui lòng thử lại.
+          {copy.summaryError}
         </div>
       )}
 
@@ -194,10 +200,10 @@ export function ReportsPage() {
         <div className="flex items-center justify-between border-b border-[#EEF3F1] dark:border-border-light px-5 py-4">
           <div>
             <h3 className="font-semibold text-[#16302b] dark:text-foreground">
-              Tỉ lệ điểm danh theo tháng
+              {copy.chart.title}
             </h3>
             <p className="mt-0.5 text-xs text-[#8AA09B] dark:text-muted-foreground">
-              6 tháng gần nhất, tính trên toàn bộ lớp đang hoạt động.
+              {copy.chart.subtitle}
             </p>
           </div>
           <span className="flex items-center gap-1.5 text-xs text-[#8AA09B] dark:text-muted-foreground">
@@ -205,7 +211,7 @@ export function ReportsPage() {
               className="inline-block size-2.5 rounded-sm"
               style={{ background: "#0E9F8E" }}
             />
-            Điểm danh
+            {copy.chart.legend}
           </span>
         </div>
         <div className="px-5 py-5">
@@ -213,7 +219,7 @@ export function ReportsPage() {
             <div className="h-40 animate-pulse rounded-lg bg-[#F3F7F5] dark:bg-muted" />
           ) : !trend || trend.length === 0 ? (
             <div className="flex h-40 items-center justify-center text-sm text-[#9AAEA9] dark:text-muted-foreground">
-              Chưa có dữ liệu điểm danh.
+              {copy.chart.empty}
             </div>
           ) : (
             <ResponsiveContainer width="100%" height={160}>
@@ -246,7 +252,7 @@ export function ReportsPage() {
                     background: "#fff",
                     fontSize: 12,
                   }}
-                  formatter={(value) => [`${Number(value)}%`, "Điểm danh"]}
+                  formatter={(value) => [`${Number(value)}%`, copy.chart.tooltipLabel]}
                 />
                 <Bar
                   dataKey="rate"
@@ -265,18 +271,20 @@ export function ReportsPage() {
       {/* ── Per-class table ── */}
       <div className="overflow-hidden rounded-xl border border-[#E7EEEC] dark:border-border bg-white dark:bg-card shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF3F1] dark:border-border-light px-5 py-4">
-          <h3 className="font-semibold text-[#16302b] dark:text-foreground">Theo lớp</h3>
+          <h3 className="font-semibold text-[#16302b] dark:text-foreground">
+            {copy.table.title}
+          </h3>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[#9AAEA9] dark:text-muted-foreground" />
-            <input
+            <Input
               type="search"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm theo tên lớp..."
-              className="h-10 w-56 rounded-lg border border-[#E7EEEC] dark:border-border bg-white dark:bg-card pl-9 pr-3 text-sm text-[#16302b] dark:text-foreground placeholder:text-[#9AAEA9] focus:outline-none focus:ring-2 focus:ring-[#0E9F8E]/30 focus:border-[#0E9F8E] transition-colors"
+              placeholder={copy.table.searchPlaceholder}
+              className="h-10! w-56 rounded-lg pl-9 pr-3"
             />
           </div>
         </div>
@@ -285,13 +293,13 @@ export function ReportsPage() {
             <TableHeader>
               <TableRow>
                 {[
-                  "Lớp",
-                  "Gia sư",
-                  "Sĩ số",
-                  "Điểm danh",
-                  "Tiến độ giáo trình",
-                  "Bài tập",
-                  "Điểm TB",
+                  copy.table.className,
+                  copy.table.tutor,
+                  copy.table.students,
+                  copy.table.attendance,
+                  copy.table.progress,
+                  copy.table.assignments,
+                  copy.table.averageScore,
                 ].map((col) => (
                   <TableHead
                     key={col}
@@ -343,27 +351,26 @@ export function ReportsPage() {
                 </TableRow>
               ))}
 
-              {!isClassesPending && classRows.length === 0 && (
+              {!isClassesPending &&
+                !isClassesError &&
+                classRows.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={7} className="py-14 text-center text-[#9AAEA9] dark:text-muted-foreground">
-                    Không tìm thấy lớp phù hợp.
+                    {copy.table.empty}
                   </TableCell>
                 </TableRow>
               )}
               {isClassesPending && (
                 <TableRow>
                   <TableCell colSpan={7} className="py-14 text-center text-[#9AAEA9] dark:text-muted-foreground">
-                    Đang tải…
+                    {copy.table.loading}
                   </TableCell>
                 </TableRow>
               )}
               {isClassesError && (
                 <TableRow>
                   <TableCell colSpan={7} className="py-14 text-center text-red-500">
-                    {getErrorMessage(
-                      classesError,
-                      "Không thể tải báo cáo theo lớp.",
-                    )}
+                    {getErrorMessage(classesError, copy.table.errorFallback)}
                   </TableCell>
                 </TableRow>
               )}
@@ -372,38 +379,8 @@ export function ReportsPage() {
         </div>
 
         {/* Pagination */}
-        <div className="flex items-center justify-end gap-1 border-t border-[#EEF3F1] dark:border-border-light px-4 py-3">
-          <button
-            type="button"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="rounded-lg px-3 py-1.5 text-sm text-[#16302b] dark:text-foreground hover:bg-[#F3F7F5] dark:hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            Trước
-          </button>
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setPage(p)}
-              className="size-8 rounded-lg text-sm font-medium transition-colors"
-              style={
-                p === page
-                  ? { background: "#0E9F8E", color: "#fff" }
-                  : { color: "#16302b" }
-              }
-            >
-              {p}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
-            className="rounded-lg px-3 py-1.5 text-sm text-[#16302b] dark:text-foreground hover:bg-[#F3F7F5] dark:hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            Sau
-          </button>
+        <div className="border-t border-[#EEF3F1] dark:border-border-light px-4 py-3">
+          <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
         </div>
       </div>
     </div>

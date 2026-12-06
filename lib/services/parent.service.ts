@@ -3,9 +3,11 @@ import { useMutation } from "@tanstack/react-query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import type {
   AdminParentsPayload,
+  ApiParent,
   ApiResponse,
   ParentCreatePayload,
   ParentPasswordPayload,
+  ParentStudentLinksPayload,
   ParentUpdatePayload,
 } from "@/types";
 import { apiDelete, apiPut, useGet, usePost } from "@/lib/axios/query";
@@ -32,7 +34,7 @@ export function useParentActions(args?: {
     mutationFn: ({ id, password }) => apiPut(`/admin/parents/${id}/password`, { password }),
   });
 
-  const createParent = usePost<ApiResponse<unknown>, ParentCreatePayload>("/admin/parents");
+  const createParent = usePost<ApiResponse<ApiParent>, ParentCreatePayload>("/admin/parents");
 
   const updateParent = useMutation<ApiResponse<unknown>, Error, { id: string; body: ParentUpdatePayload }>({
     mutationFn: ({ id, body }) => apiPut(`/admin/parents/${id}`, body),
@@ -42,5 +44,26 @@ export function useParentActions(args?: {
     mutationFn: (id) => apiDelete(`/admin/parents/${id}`),
   });
 
-  return { list, createParent, setPassword, updateParent, deleteParent };
+  /**
+   * Gán / bỏ gán học sinh cho phụ huynh. BE không có endpoint gộp: mỗi học sinh gọi
+   * `PUT /admin/students/:id` (schema admin cho `parentId` nullable — null để bỏ liên kết).
+   */
+  const setManagedStudents = useMutation<ApiResponse<unknown>[], Error, ParentStudentLinksPayload>({
+    mutationFn: ({ parentId, linkIds, unlinkIds }) =>
+      Promise.all([
+        ...linkIds.map((id) => apiPut<ApiResponse<unknown>>(`/admin/students/${id}`, { parentId })),
+        ...unlinkIds.map((id) =>
+          apiPut<ApiResponse<unknown>>(`/admin/students/${id}`, { parentId: null }),
+        ),
+      ]),
+  });
+
+  return {
+    list,
+    createParent,
+    setPassword,
+    updateParent,
+    deleteParent,
+    setManagedStudents,
+  };
 }

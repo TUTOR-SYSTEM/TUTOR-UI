@@ -12,10 +12,16 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { useQueryClient } from "@tanstack/react-query";
+
 import { Button } from "@/components/ui/button.ui";
-import { useGet } from "@/lib/axios/query";
-import { axiosInstance, getErrorMessage } from "@/lib/axios";
-import { unwrapApiData } from "@/lib/axios/api-unwrap";
+import { getErrorMessage } from "@/lib/axios";
+import { useChapterActions, CHAPTERS_QUERY_KEY } from "@/lib/services/chapter.service";
+import { LESSONS_QUERY_KEY } from "@/lib/services/lesson.service";
+import {
+  CURRICULUM_QUERY_KEY,
+  useCurriculumActions,
+} from "@/lib/services/curriculum.service";
 import { useCurriculumCopy } from "@/hooks/useCurriculumCopy.hook";
 import { ChapterSection } from "../components/chapter-section";
 import {
@@ -27,7 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table.ui";
 import { CreateChapterDialog } from "../dialog/create-chapter-dialog";
-import type { CurriculumDetail, CurriculumChapter } from "@/types";
+import type { CurriculumChapter } from "@/types";
 
 /* ─── Main page ──────────────────────────────────────────── */
 
@@ -38,41 +44,46 @@ export const CurriculumDetailPage = ({ frameworkId }: Props) => {
   const t = copy.detail;
   const [showCreateChapter, setShowCreateChapter] = useState(false);
 
-  const frameworkKey = useMemo(
-    () => ["curriculum-framework", frameworkId],
-    [frameworkId],
-  );
+  const queryClient = useQueryClient();
 
-  const {
-    data: frameworkRaw,
-    isLoading,
-    error,
-    refetch,
-  } = useGet<unknown>(frameworkKey, `/curriculum/${frameworkId}`);
+  const { detail } = useCurriculumActions({ detailId: frameworkId });
+  const { delete: deleteChapter } = useChapterActions();
 
-  const framework = useMemo<CurriculumDetail | null>(() => {
-    if (!frameworkRaw) return null;
-    const unwrapped = unwrapApiData<CurriculumDetail>(frameworkRaw);
-    if (!unwrapped || !("subject" in unwrapped)) return null;
-    return unwrapped as CurriculumDetail;
-  }, [frameworkRaw]);
-
+  const framework = detail.data ?? null;
   const chapters = useMemo<CurriculumChapter[]>(
     () => framework?.chapters ?? [],
     [framework],
   );
+  const isLoading = detail.isPending;
+  const error = detail.error;
+  const refetch = detail.refetch;
+
+  /** Invalidate key chung để cả chi tiết lẫn list ("N chương · M bài") đều mới. */
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: CURRICULUM_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: CHAPTERS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: LESSONS_QUERY_KEY });
+  }, [queryClient]);
+
+  const nextChapterOrder = useMemo(
+    () =>
+      chapters.reduce((max, chapter) => Math.max(max, chapter.order ?? 0), 0) + 1,
+    [chapters],
+  );
 
   const handleDeleteChapter = useCallback(
-    async (chapterId: string) => {
-      try {
-        await axiosInstance.delete(`/chapters/${chapterId}`);
-        refetch();
-        toast.success(t.deleteChapterToastSuccess);
-      } catch (err) {
-        toast.error(getErrorMessage(err, t.deleteChapterToastErrorFallback));
-      }
+    (chapterId: string) => {
+      deleteChapter.mutate(chapterId, {
+        onSuccess: () => {
+          refresh();
+          toast.success(t.deleteChapterToastSuccess);
+        },
+        onError: (err) => {
+          toast.error(getErrorMessage(err, t.deleteChapterToastErrorFallback));
+        },
+      });
     },
-    [refetch, t],
+    [deleteChapter, refresh, t],
   );
 
   const displayTitle = framework
@@ -142,7 +153,7 @@ export const CurriculumDetailPage = ({ frameworkId }: Props) => {
           <Button
             type="button"
             variant="link"
-            onClick={() => refetch()}
+            onClick={() => void refetch()}
             className="mt-3 text-sm font-medium text-emerald-600 hover:underline"
           >
             {t.error.retry}
@@ -190,7 +201,7 @@ export const CurriculumDetailPage = ({ frameworkId }: Props) => {
                   index={idx}
                   curriculumCode={framework?.code ?? ""}
                   onDelete={() => handleDeleteChapter(chapter.id)}
-                  onRefetch={() => refetch()}
+                  onRefetch={refresh}
                 />
               ))
             )}
@@ -214,9 +225,9 @@ export const CurriculumDetailPage = ({ frameworkId }: Props) => {
         <CreateChapterDialog
           open={showCreateChapter}
           frameworkId={frameworkId}
-          order={chapters.length + 1}
+          order={nextChapterOrder}
           onClose={() => setShowCreateChapter(false)}
-          onCreated={() => refetch()}
+          onCreated={refresh}
         />
       )}
     </div>

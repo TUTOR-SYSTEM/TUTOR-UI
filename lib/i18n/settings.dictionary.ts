@@ -62,6 +62,8 @@ export type SettingsDictionary = {
     newPassword: string;
     confirmPassword: string;
     passwordHint: string;
+    showPassword: string;
+    hidePassword: string;
     updatePassword: string;
     updatingPassword: string;
     updateSuccess: string;
@@ -76,12 +78,6 @@ export type SettingsDictionary = {
       confirmRequired: string;
       mismatch: string;
     };
-    socialTitle: string;
-    socialNotLinked: string;
-    socialLinked: string;
-    socialLink: string;
-    socialUnlink: string;
-    socialHint: string;
     sessionsTitle: string;
     sessions: { device: string; location: string; time: string; current: boolean }[];
     currentBadge: string;
@@ -201,13 +197,15 @@ const vi: SettingsDictionary = {
     confirmPassword: "Xác nhận mật khẩu mới",
     passwordHint:
       "Mật khẩu tối thiểu 8 ký tự, bao gồm chữ hoa, chữ thường và số.",
+    showPassword: "Hiện mật khẩu",
+    hidePassword: "Ẩn mật khẩu",
     updatePassword: "Cập nhật mật khẩu",
     updatingPassword: "Đang cập nhật...",
     updateSuccess: "Cập nhật mật khẩu thành công",
     validation: {
       currentRequired: "Vui lòng nhập mật khẩu hiện tại",
       min: "Tối thiểu 8 ký tự",
-      max: "Tối đa 20 ký tự",
+      max: "Tối đa 100 ký tự",
       upper: "Phải có ít nhất 1 chữ hoa",
       lower: "Phải có ít nhất 1 chữ thường",
       digit: "Phải có ít nhất 1 chữ số",
@@ -215,13 +213,6 @@ const vi: SettingsDictionary = {
       confirmRequired: "Vui lòng xác nhận mật khẩu",
       mismatch: "Mật khẩu xác nhận không khớp",
     },
-    socialTitle: "Liên kết tài khoản mạng xã hội",
-    socialNotLinked: "Chưa liên kết",
-    socialLinked: "Đã liên kết",
-    socialLink: "Liên kết",
-    socialUnlink: "Huỷ liên kết",
-    socialHint:
-      "Liên kết tài khoản mạng xã hội để đăng nhập nhanh mà không cần mật khẩu.",
     sessionsTitle: "Phiên đăng nhập",
     sessions: [
       { device: "Chrome · Windows 11", location: "TP. Hồ Chí Minh", time: "Đang hoạt động", current: true },
@@ -402,13 +393,15 @@ const en: SettingsDictionary = {
     confirmPassword: "Confirm new password",
     passwordHint:
       "Password must be at least 8 characters, including uppercase, lowercase and a number.",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     updatePassword: "Update password",
     updatingPassword: "Updating...",
     updateSuccess: "Password updated successfully",
     validation: {
       currentRequired: "Please enter your current password",
       min: "At least 8 characters",
-      max: "At most 20 characters",
+      max: "At most 100 characters",
       upper: "Must contain at least 1 uppercase letter",
       lower: "Must contain at least 1 lowercase letter",
       digit: "Must contain at least 1 digit",
@@ -416,12 +409,6 @@ const en: SettingsDictionary = {
       confirmRequired: "Please confirm your password",
       mismatch: "Passwords do not match",
     },
-    socialTitle: "Linked social accounts",
-    socialNotLinked: "Not linked",
-    socialLinked: "Linked",
-    socialLink: "Link",
-    socialUnlink: "Unlink",
-    socialHint: "Link a social account to sign in quickly without a password.",
     sessionsTitle: "Login sessions",
     sessions: [
       { device: "Chrome · Windows 11", location: "Ho Chi Minh City", time: "Active now", current: true },

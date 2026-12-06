@@ -128,6 +128,11 @@ export type ClassesDictionary = {
       noSelection: string;
       changeStatusSuccess: string;
       changeStatusError: string;
+      generateFromSchedule: string;
+      generateNoSchedule: string;
+      generateNothing: string;
+      generateSuccess: (count: number) => string;
+      generateError: string;
       deleteSuccess: string;
       deleteError: string;
     };
@@ -160,6 +165,8 @@ export type ClassesDictionary = {
     confirmPrefix: string;
     confirmSuffix: string;
     warning: string;
+    /** Tooltip của nút xoá khi lớp còn học sinh đang tham gia. */
+    blocked: string;
   };
   usageGuide: {
     title: string;
@@ -196,7 +203,7 @@ const vi: ClassesDictionary = {
     },
     status: {
       active: "Đang mở",
-      paused: "Đã nghỉ",
+      paused: "Đã đóng",
       upcoming: "Sắp mở",
     },
     showing: {
@@ -309,6 +316,11 @@ const vi: ClassesDictionary = {
       noSelection: "Chưa chọn buổi học nào",
       changeStatusSuccess: "Đã cập nhật trạng thái buổi học đã chọn",
       changeStatusError: "Cập nhật trạng thái thất bại",
+      generateFromSchedule: "Sinh buổi theo lịch",
+      generateNoSchedule: "Lớp chưa có lịch cố định để sinh buổi",
+      generateNothing: "Không có buổi mới nào cần sinh theo lịch",
+      generateSuccess: (count) => `Đã sinh ${count} buổi học theo lịch`,
+      generateError: "Sinh buổi theo lịch thất bại",
       deleteSuccess: "Đã xóa buổi học đã chọn",
       deleteError: "Xóa buổi học thất bại",
     },
@@ -325,9 +337,9 @@ const vi: ClassesDictionary = {
       notStarted: "Sắp tới",
     },
     classStatus: {
-      active: "Đang học",
+      active: "Đang mở",
       upcoming: "Sắp mở",
-      completed: "Hoàn thành",
+      completed: "Đã đóng",
     },
     changeClassStatus: {
       ariaLabel: "Đổi trạng thái lớp",
@@ -341,7 +353,8 @@ const vi: ClassesDictionary = {
     confirmPrefix: "Bạn có chắc muốn xóa lớp học",
     confirmSuffix: "?",
     warning:
-      "Toàn bộ dữ liệu liên quan đến lớp học này cũng sẽ bị gỡ. Hành động này không thể hoàn tác.",
+      "Toàn bộ dữ liệu liên quan đến lớp học này cũng sẽ bị gỡ. Lớp còn học sinh đang tham gia sẽ không thể xoá. Hành động này không thể hoàn tác.",
+    blocked: "Lớp còn học sinh đang tham gia, không thể xoá",
   },
   usageGuide: {
     title: "Hướng dẫn sử dụng",
@@ -364,7 +377,7 @@ const vi: ClassesDictionary = {
       },
     },
     warning:
-      'Lưu ý: Chấm màu ở đầu mỗi dòng và ở chú thích cuối bảng thể hiện trạng thái lớp — xanh: đang hoạt động, đỏ: tạm dừng, xám: sắp khai giảng.',
+      "Lưu ý: Chấm màu ở đầu mỗi dòng và ở chú thích cuối bảng thể hiện trạng thái lớp — xanh: đang hoạt động, đỏ: tạm dừng, xám: sắp khai giảng.",
   },
 };
 
@@ -390,8 +403,8 @@ const en: ClassesDictionary = {
       reset: "Reset filters",
     },
     status: {
-      active: "Active",
-      paused: "Paused",
+      active: "Open",
+      paused: "Closed",
       upcoming: "Upcoming",
     },
     showing: {
@@ -476,7 +489,8 @@ const en: ClassesDictionary = {
         title: "Remove student from class",
         confirmPrefix: "Are you sure you want to remove",
         confirmSuffix: "from this class?",
-        warning: "The student stays in the system; only this class enrollment is removed.",
+        warning:
+          "The student stays in the system; only this class enrollment is removed.",
         success: "Student removed from class",
         error: "Failed to remove student from class",
       },
@@ -504,6 +518,11 @@ const en: ClassesDictionary = {
       noSelection: "No sessions selected",
       changeStatusSuccess: "Status updated for selected sessions",
       changeStatusError: "Failed to update status",
+      generateFromSchedule: "Generate from schedule",
+      generateNoSchedule: "This class has no fixed schedule to generate sessions from",
+      generateNothing: "No new sessions to generate from the schedule",
+      generateSuccess: (count) => `Generated ${count} sessions from the schedule`,
+      generateError: "Failed to generate sessions from the schedule",
       deleteSuccess: "Selected sessions deleted",
       deleteError: "Failed to delete session",
     },
@@ -520,9 +539,9 @@ const en: ClassesDictionary = {
       notStarted: "Upcoming",
     },
     classStatus: {
-      active: "Active",
+      active: "Open",
       upcoming: "Upcoming",
-      completed: "Completed",
+      completed: "Closed",
     },
     changeClassStatus: {
       ariaLabel: "Change class status",
@@ -536,7 +555,8 @@ const en: ClassesDictionary = {
     confirmPrefix: "Are you sure you want to delete class",
     confirmSuffix: "?",
     warning:
-      "All data related to this class will also be removed. This action cannot be undone.",
+      "All data related to this class will also be removed. A class that still has enrolled students cannot be deleted. This action cannot be undone.",
+    blocked: "The class still has enrolled students and cannot be deleted",
   },
   usageGuide: {
     title: "Usage guide",
@@ -563,4 +583,7 @@ const en: ClassesDictionary = {
   },
 };
 
-export const classesDictionary: Record<Language, ClassesDictionary> = { vi, en };
+export const classesDictionary: Record<Language, ClassesDictionary> = {
+  vi,
+  en,
+};

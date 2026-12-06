@@ -1,14 +1,23 @@
-import type { AxiosError, InternalAxiosRequestConfig } from "axios";
-import { describe, expect, it } from "vitest";
+import {
+  AxiosError,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from "axios";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const refreshAccessTokenViaStore = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/axios/refresh-access-token", () => ({ refreshAccessTokenViaStore }));
 
 import {
+  axiosInstance,
   normalizeResponseData,
   pickErrorMessage,
   requestUrlKey,
   shouldSkip401Refresh,
   toApiError,
 } from "@/lib/axios/client";
-import { ApiError } from "@/types";
+import { ApiError, type ApiErrorResponse } from "@/types";
+import { useAuthStore } from "@/zustand/auth.store";
 
 const cfg = (over: Partial<InternalAxiosRequestConfig>) =>
   ({ headers: {}, ...over }) as InternalAxiosRequestConfig;
@@ -51,7 +60,7 @@ describe("toApiError", () => {
     const axiosErr = {
       message: "Request failed",
       response: { status: 409, data: { message: "Đã tồn tại" } },
-    } as unknown as AxiosError;
+    } as unknown as AxiosError<ApiErrorResponse>;
     const err = toApiError(axiosErr);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.statusCode).toBe(409);
@@ -60,7 +69,7 @@ describe("toApiError", () => {
   });
 
   it("handles a network failure with no response", () => {
-    const err = toApiError({ message: "timeout of 30000ms exceeded" } as unknown as AxiosError);
+    const err = toApiError({ message: "timeout of 30000ms exceeded" } as unknown as AxiosError<ApiErrorResponse>);
     expect(err.statusCode).toBeUndefined();
     expect(err.message).toBe("timeout of 30000ms exceeded");
   });
@@ -89,5 +98,96 @@ describe("shouldSkip401Refresh", () => {
 
   it("refreshes for ordinary endpoints", () => {
     expect(shouldSkip401Refresh(cfg({ baseURL: "http://api", url: "/students" }))).toBe(false);
+  });
+});
+
+describe("401 response interceptor", () => {
+  let adapterCalls: number;
+
+  const unauthorized = (config: InternalAxiosRequestConfig) =>
+    new AxiosError(
+      "Request failed with status code 401",
+      AxiosError.ERR_BAD_REQUEST,
+      config,
+      undefined,
+      {
+        data: { message: "Unauthorized" },
+        status: 401,
+        statusText: "Unauthorized",
+        headers: {},
+        config,
+      },
+    );
+
+  /** Luôn 401 (mọi lần gọi). */
+  const unauthorizedAdapter = (
+    config: InternalAxiosRequestConfig,
+  ): Promise<AxiosResponse> => {
+    adapterCalls += 1;
+    return Promise.reject(unauthorized(config));
+  };
+
+  /** 401 lần đầu, 200 sau khi retry bằng token mới. */
+  const unauthorizedThenOkAdapter = (
+    config: InternalAxiosRequestConfig,
+  ): Promise<AxiosResponse> => {
+    adapterCalls += 1;
+    if (adapterCalls === 1) {
+      return Promise.reject(unauthorized(config));
+    }
+    return Promise.resolve({
+      data: { ok: true },
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      config,
+    });
+  };
+
+  const callWith401 = (adapter = unauthorizedAdapter) =>
+    axiosInstance.get("/students", { adapter });
+
+  beforeEach(() => {
+    refreshAccessTokenViaStore.mockReset();
+    adapterCalls = 0;
+    useAuthStore.setState(
+      {
+        accessToken: "old-a",
+        user: { id: "u1" } as never,
+        sessionChecked: true,
+        mustChangePasswordRequired: false,
+      },
+      false,
+    );
+  });
+
+  it("keeps the session when refresh fails transiently (network/5xx/timeout)", async () => {
+    refreshAccessTokenViaStore.mockResolvedValue("failed");
+
+    await expect(callWith401()).rejects.toBeInstanceOf(ApiError);
+
+    expect(useAuthStore.getState().accessToken).toBe("old-a");
+    expect(useAuthStore.getState().user).toEqual({ id: "u1" });
+  });
+
+  it("clears the session and redirects only when refresh is rejected", async () => {
+    refreshAccessTokenViaStore.mockResolvedValue("rejected");
+
+    await expect(callWith401()).rejects.toThrow("Session expired");
+
+    expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
+  it("retries once with the rotated token after a successful refresh", async () => {
+    refreshAccessTokenViaStore.mockImplementation(async () => {
+      useAuthStore.getState().setCredentials({ accessToken: "new-a" });
+      return "refreshed";
+    });
+
+    const response = await callWith401(unauthorizedThenOkAdapter);
+
+    expect(response.data).toEqual({ ok: true });
+    expect(adapterCalls).toBe(2);
+    expect(useAuthStore.getState().accessToken).toBe("new-a");
   });
 });

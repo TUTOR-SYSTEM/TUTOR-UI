@@ -14,10 +14,11 @@ import { ClipboardCheck, Eye, Loader2, Star, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button.ui";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table.ui";
-import { useSessionActions } from "@/lib/services/session.service";
-import { useExerciseActions } from "@/lib/services/exercise.service";
+import { useAllSessions } from "@/lib/services/session.service";
+import { useAllExercises } from "@/lib/services/exercise.service";
 import { getErrorMessage } from "@/lib/axios";
 import { useCurrentUserId } from "@/hooks/useCurrentUserId";
+import { useGradesCopy } from "@/hooks/useGradesCopy.hook";
 import { fmtDate } from "@/components/sessions/session-shared";
 import type {
   StudentSessionListItem,
@@ -41,10 +42,13 @@ type AssignmentRowData = {
   score: number | null;
 };
 
-const ASSIGNMENT_COLUMNS: DataTableColumn<AssignmentRowData>[] = [
+function buildAssignmentColumns(
+  copy: ReturnType<typeof useGradesCopy>,
+): DataTableColumn<AssignmentRowData>[] {
+  return [
   {
     key: "title",
-    header: "Bài tập",
+    header: copy.student.colAssignment,
     render: (a) => (
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#F1F0FE] dark:bg-[#6366F1]/15 text-[#6366F1] dark:text-[#A5B4FC]">
@@ -59,14 +63,14 @@ const ASSIGNMENT_COLUMNS: DataTableColumn<AssignmentRowData>[] = [
   },
   {
     key: "session",
-    header: "Buổi học",
+    header: copy.student.colSession,
     render: (a) => (
       <span className="text-xs font-medium text-[#16302b] dark:text-foreground">{a.dueLabel}</span>
     ),
   },
   {
     key: "status",
-    header: "Trạng thái",
+    header: copy.student.colStatus,
     align: "center",
     render: (a) => {
       const meta = PRACTICE_STATUS[a.status];
@@ -78,21 +82,23 @@ const ASSIGNMENT_COLUMNS: DataTableColumn<AssignmentRowData>[] = [
           )}
         >
           <span className="size-1.5 rounded-full bg-current opacity-70" />
-          {meta.label}
+          {copy.practiceStatus[a.status]}
         </span>
       );
     },
   },
   {
     key: "score",
-    header: "Điểm",
+    header: copy.student.colScore,
     align: "center",
     render: (a) =>
       a.status === "GRADED" && a.score !== null ? (
         <span className="inline-flex items-center gap-1 font-bold text-[#4f46e5] dark:text-[#A5B4FC]">
           <Star className="size-3.5 fill-current" />
           {a.score.toFixed(1)}
-          <span className="text-xs font-normal text-[#9AAEA9] dark:text-muted-foreground">/10</span>
+          <span className="text-xs font-normal text-[#9AAEA9] dark:text-muted-foreground">
+            {copy.student.scoreUnit}
+          </span>
         </span>
       ) : (
         <span className="text-[#9AAEA9] dark:text-muted-foreground">—</span>
@@ -100,7 +106,7 @@ const ASSIGNMENT_COLUMNS: DataTableColumn<AssignmentRowData>[] = [
   },
   {
     key: "action",
-    header: "Thao tác",
+    header: copy.student.colAction,
     align: "center",
     render: (a) => (
       <Button
@@ -108,38 +114,38 @@ const ASSIGNMENT_COLUMNS: DataTableColumn<AssignmentRowData>[] = [
         variant="ghost"
         size="sm"
         className="text-[#0E9F8E] dark:text-[#2DD4BF]"
-        aria-label="Xem bài tập đã giao"
-        title="Xem bài tập đã giao"
+        aria-label={copy.student.viewAssignment}
+        title={copy.student.viewAssignment}
       >
         <Link href={a.href}>
           <Eye className="size-4" />
-          Xem bài tập
+          {copy.student.viewAssignment}
         </Link>
       </Button>
     ),
   },
-];
+  ];
+}
 
 /* ─── Main view ─── */
 
 export const StudentAssignmentsView = () => {
+  const copy = useGradesCopy();
   const studentId = useCurrentUserId();
+  const assignmentColumns = buildAssignmentColumns(copy);
 
   const {
     data: sessionsPayload,
     isLoading: sessionsLoading,
     error: sessionsError,
-  } = useSessionActions({ list: { limit: 100 } }).list;
+  } = useAllSessions();
 
   const sessions = useMemo<StudentSessionListItem[]>(() => {
     return sessionsPayload?.sessions ?? [];
   }, [sessionsPayload]);
 
   const { data: exercisesRaw, isLoading: exercisesLoading } =
-    useExerciseActions({
-      list: { studentId: studentId ?? undefined, limit: 100 },
-      listOptions: { enabled: !!studentId },
-    }).list;
+    useAllExercises({ studentId: studentId ?? undefined }, !!studentId);
 
   const submissionBySession = useMemo(() => {
     const map: Record<string, ExerciseDetail> = {};
@@ -170,18 +176,18 @@ export const StudentAssignmentsView = () => {
       rows.push({
         key: s.id,
         href: `/classes/${s.classId}/sessions/${s.id}/exercise`,
-        title: s.title || `Buổi ${s.sessionNumber}`,
+        title: s.title || copy.student.sessionTitle(s.sessionNumber),
         description:
           s.description?.trim() ||
-          `${s.class.name} · Bài tập buổi ${s.sessionNumber}`,
-        dueLabel: `${fmtDate(s.startAt)} · Buổi ${s.sessionNumber}`,
+          copy.student.descriptionFallback(s.class.name, s.sessionNumber),
+        dueLabel: copy.student.dueLabel(fmtDate(s.startAt), s.sessionNumber),
         status,
         score: submission?.score ?? null,
         sessionNumber: s.sessionNumber,
       });
     }
     return rows.sort((a, b) => b.sessionNumber - a.sessionNumber);
-  }, [sessions, submissionBySession]);
+  }, [sessions, submissionBySession, copy]);
 
   const stats = useMemo(() => {
     const graded = assignments.filter((a) => a.status === "GRADED");
@@ -213,20 +219,21 @@ export const StudentAssignmentsView = () => {
   return (
     <div className="flex w-full flex-col gap-4 pb-8">
       <div>
-        <h1 className="text-2xl font-bold text-[#16302b] dark:text-foreground">Bài tập được giao</h1>
+        <h1 className="text-2xl font-bold text-[#16302b] dark:text-foreground">
+          {copy.student.pageTitle}
+        </h1>
         <p className="mt-1 text-sm text-[#9AAEA9] dark:text-muted-foreground">
-          Xem đề bài sau mỗi buổi học, nộp bài đúng hạn và nhận điểm cùng nhận
-          xét của gia sư.
+          {copy.student.pageSubtitle}
         </p>
       </div>
 
       {!loading && !sessionsError && assignments.length > 0 && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
-            { label: "Tổng bài", value: stats.total },
-            { label: "Chưa nộp", value: stats.pending },
-            { label: "Chờ chấm", value: stats.submitted },
-            { label: "Điểm TB", value: stats.avg ?? "—" },
+            { label: copy.student.statTotal, value: stats.total },
+            { label: copy.student.statPending, value: stats.pending },
+            { label: copy.student.statSubmitted, value: stats.submitted },
+            { label: copy.student.statAvg, value: stats.avg ?? "—" },
           ].map((s) => (
             <div
               key={s.label}
@@ -249,16 +256,16 @@ export const StudentAssignmentsView = () => {
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <XCircle className="size-8 text-red-400" />
           <p className="mt-2 text-sm text-[#9AAEA9] dark:text-muted-foreground">
-            {getErrorMessage(sessionsError, "Không thể tải danh sách bài tập")}
+            {getErrorMessage(sessionsError, copy.student.loadError)}
           </p>
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-[#E7EEEC] dark:border-border bg-white dark:bg-card shadow-sm">
           <DataTable
             data={assignments}
-            columns={ASSIGNMENT_COLUMNS}
+            columns={assignmentColumns}
             rowKey={(a) => a.key}
-            emptyMessage="Chưa có bài tập nào được giao."
+            emptyMessage={copy.student.empty}
             headerRowClassName="border-b border-[#E7EEEC] dark:border-border bg-[#F3F7F5] dark:bg-muted"
             rowClassName="border-b border-[#EEF3F1] dark:border-border-light last:border-0 hover:bg-[#F1FBF9] dark:hover:bg-primary-soft"
             pageSize={10}

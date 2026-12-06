@@ -23,6 +23,19 @@ export function useCurriculumActions(args?: {
     UseQueryOptions<ApiResponse<CurriculumFrameworksApiPayload>, Error, CurriculumFramework[]>,
     "queryKey" | "queryFn"
   >;
+  /**
+   * Như `list` nhưng giữ nguyên payload `{ curriculums, pagination }` — dùng cho trang list có
+   * phân trang (cần `total`/`totalPages`), còn `list` chỉ trả mảng cho dropdown.
+   */
+  listPage?: { page?: number; limit?: number; search?: string };
+  listPageOptions?: Omit<
+    UseQueryOptions<
+      ApiResponse<CurriculumFrameworksApiPayload>,
+      Error,
+      CurriculumFrameworksApiPayload
+    >,
+    "queryKey" | "queryFn"
+  >;
   detailId?: string;
   detailOptions?: Omit<
     UseQueryOptions<ApiResponse<CurriculumDetail>, Error, CurriculumDetail>,
@@ -46,6 +59,16 @@ export function useCurriculumActions(args?: {
       ...args?.listOptions,
     },
   );
+
+  const listPage = useGet<
+    ApiResponse<CurriculumFrameworksApiPayload>,
+    CurriculumFrameworksApiPayload
+  >([...CURRICULUM_QUERY_KEY, "page", args?.listPage], "/curriculum", {
+    params: args?.listPage,
+    enabled: !!args?.listPage,
+    select: (raw) => unwrapApiData<CurriculumFrameworksApiPayload>(raw),
+    ...args?.listPageOptions,
+  });
 
   const detail = useGet<ApiResponse<CurriculumDetail>, CurriculumDetail>(
     [...CURRICULUM_QUERY_KEY, "detail", args?.detailId],
@@ -87,5 +110,5 @@ export function useCurriculumActions(args?: {
     (id) => `/curriculum/${id}`,
   );
 
-  return { list, detail, generateCode, create, update, delete: del };
+  return { list, listPage, detail, generateCode, create, update, delete: del };
 }

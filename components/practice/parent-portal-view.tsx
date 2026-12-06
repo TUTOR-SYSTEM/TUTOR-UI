@@ -19,6 +19,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useParentPortalActions } from "@/lib/services/parent-portal.service";
 import type { ParentExerciseRow } from "@/types";
+import { useParentPortalCopy } from "@/hooks/useParentPortalCopy.hook";
+import type { ParentPortalDictionary } from "@/lib/i18n/parent-portal.dictionary";
 import {
   PRACTICE_STATUS,
   PortalBanner,
@@ -30,7 +32,7 @@ import {
 type AssignmentStatus = Assignment["status"];
 
 /** Map một dòng bài tập của BE sang trạng thái hiển thị cho phụ huynh. */
-function toAssignment(row: ParentExerciseRow): Assignment {
+function toAssignment(row: ParentExerciseRow, copy: ParentPortalDictionary): Assignment {
   const hasFiles = (row.exerciseUrls?.length ?? 0) > 0;
   const status: AssignmentStatus =
     row.status === "GRADED"
@@ -41,7 +43,7 @@ function toAssignment(row: ParentExerciseRow): Assignment {
   const sessionNumber = row.session?.sessionNumber ?? 0;
   return {
     id: row.id,
-    title: `Bài tập buổi ${sessionNumber || "—"}`,
+    title: copy.assignmentTitle(sessionNumber || "—"),
     sessionNumber,
     sessionDate: "",
     description: row.class?.name ?? "",
@@ -54,6 +56,7 @@ function toAssignment(row: ParentExerciseRow): Assignment {
 /* ─── Homework row (read-only, parent perspective) ─────────── */
 
 const WorkRow = ({ a }: { a: Assignment }) => {
+  const copy = useParentPortalCopy();
   const meta = PRACTICE_STATUS[a.status];
   return (
     <div className="relative overflow-hidden rounded-xl border border-[#E7EEEC] dark:border-border bg-white dark:bg-card shadow-sm">
@@ -73,13 +76,14 @@ const WorkRow = ({ a }: { a: Assignment }) => {
               )}
             >
               <span className="size-1.5 rounded-full bg-current opacity-70" />
-              {meta.label}
+              {copy.status[a.status]}
             </span>
           </div>
           {a.description && (
             <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#9AAEA9] dark:text-muted-foreground">
               <Clock className="size-3.5" />
-              Lớp: <span className="font-medium">{a.description}</span>
+              {copy.classLabel}{" "}
+              <span className="font-medium">{a.description}</span>
             </p>
           )}
         </div>
@@ -92,19 +96,19 @@ const WorkRow = ({ a }: { a: Assignment }) => {
                 <p className="text-xl font-bold text-[#4f46e5] dark:text-[#A5B4FC]">
                   {a.score?.toFixed(1)}
                 </p>
-                <p className="text-[11px] text-[#9AAEA9] dark:text-muted-foreground">điểm</p>
+                <p className="text-[11px] text-[#9AAEA9] dark:text-muted-foreground">{copy.scoreUnit}</p>
               </>
             ) : a.status === "SUBMITTED" ? (
               <>
                 <p className="text-lg font-bold tracking-widest text-[#C5D5D1] dark:text-muted-foreground">
                   •••
                 </p>
-                <p className="text-[11px] text-[#9AAEA9] dark:text-muted-foreground">chờ chấm</p>
+                <p className="text-[11px] text-[#9AAEA9] dark:text-muted-foreground">{copy.pendingGrade}</p>
               </>
             ) : (
               <>
                 <p className="text-lg font-bold text-[#C5D5D1] dark:text-muted-foreground">—</p>
-                <p className="text-[11px] text-[#E85D24] dark:text-[#FF9A6C]">chưa nộp</p>
+                <p className="text-[11px] text-[#E85D24] dark:text-[#FF9A6C]">{copy.notSubmittedShort}</p>
               </>
             )}
           </div>
@@ -119,6 +123,7 @@ const WorkRow = ({ a }: { a: Assignment }) => {
 
 export const ParentPortalView = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const copy = useParentPortalCopy();
   const { children, exercises } = useParentPortalActions({
     childId: selectedId ?? undefined,
   });
@@ -127,8 +132,8 @@ export const ParentPortalView = () => {
     childList.find((c) => c.id === (selectedId ?? childList[0]?.id)) ?? null;
 
   const assignments = useMemo(
-    () => (exercises.data ?? []).map(toAssignment),
-    [exercises.data],
+    () => (exercises.data ?? []).map((row) => toAssignment(row, copy)),
+    [exercises.data, copy],
   );
 
   const stats = useMemo(() => {
@@ -151,13 +156,13 @@ export const ParentPortalView = () => {
   const missing = assignments.find((a) => a.status === "NOT_SUBMITTED") ?? null;
 
   if (children.isLoading) {
-    return <p className="py-10 text-center text-sm text-[#9AAEA9] dark:text-muted-foreground">Đang tải…</p>;
+    return <p className="py-10 text-center text-sm text-[#9AAEA9] dark:text-muted-foreground">{copy.loading}</p>;
   }
 
   if (childList.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-[#D5E2DE] dark:border-border bg-white dark:bg-card px-6 py-12 text-center text-sm text-[#5c726d] dark:text-muted-foreground">
-        Tài khoản này chưa được liên kết với học sinh nào.
+        {copy.noChildren}
       </div>
     );
   }
@@ -188,30 +193,30 @@ export const ParentPortalView = () => {
         <PortalBanner
           initial={(activeChild.firstName || "?").charAt(0).toUpperCase()}
           title={`${activeChild.lastName} ${activeChild.firstName}`.trim()}
-          subtitle={`Mã HS: ${activeChild.userCode ?? "—"}`}
-          statLabel="Điểm TB môn"
+          subtitle={`${copy.studentCodeLabel} ${activeChild.userCode ?? "—"}`}
+          statLabel={copy.avgSubjectLabel}
           statValue={stats.avg == null ? "—" : stats.avg.toFixed(1)}
         />
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile
-          label="Đã nộp"
+          label={copy.statSubmitted}
           value={stats.submitted}
-          suffix={`/ ${stats.total} bài`}
+          suffix={copy.totalSuffix(stats.total)}
           icon={CheckCircle2}
         />
         <StatTile
-          label="Đã có điểm"
+          label={copy.statGraded}
           value={stats.graded}
-          suffix="bài"
+          suffix={copy.itemUnit}
           icon={Star}
           iconClass="bg-[#F1F0FE] dark:bg-[#6366F1]/15 text-[#6366F1] dark:text-[#A5B4FC]"
         />
         <StatTile
-          label="Chưa nộp"
+          label={copy.statNotSubmitted}
           value={stats.notSubmitted}
-          suffix="bài"
+          suffix={copy.itemUnit}
           icon={AlertTriangle}
           iconClass="bg-[#FFF0E6] dark:bg-[#E85D24]/15 text-[#F59E0B]"
         />
@@ -221,18 +226,18 @@ export const ParentPortalView = () => {
         <div className="flex items-start gap-3 rounded-xl border border-[#FF7A45]/30 bg-[#FFF0E6] dark:bg-[#E85D24]/15 px-4 py-3">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[#FF7A45]" />
           <p className="text-sm leading-relaxed text-[#16302b] dark:text-foreground">
-            <span className="font-semibold text-[#E85D24] dark:text-[#FF9A6C]">Nhắc nhở:</span>{" "}
-            Con còn{" "}
-            <span className="font-semibold">{stats.notSubmitted} bài</span>{" "}
-            chưa nộp — “{missing.title}”. Bạn có thể nhắc con hoàn thành đúng hạn.
+            <span className="font-semibold text-[#E85D24] dark:text-[#FF9A6C]">{copy.reminderTitle}</span>{" "}
+            {copy.reminderPrefix}{" "}
+            <span className="font-semibold">{copy.reminderCount(stats.notSubmitted)}</span>{" "}
+            {copy.reminderMiddle} “{missing.title}”. {copy.reminderAdvice}
           </p>
         </div>
       )}
 
-      <h2 className="mt-1 font-bold text-[#16302b] dark:text-foreground">Bài tập gần đây</h2>
+      <h2 className="mt-1 font-bold text-[#16302b] dark:text-foreground">{copy.recentTitle}</h2>
       <div className="flex flex-col gap-3">
         {assignments.length === 0 && !exercises.isLoading && (
-          <p className="py-6 text-center text-sm text-[#9AAEA9] dark:text-muted-foreground">Chưa có bài tập nào.</p>
+          <p className="py-6 text-center text-sm text-[#9AAEA9] dark:text-muted-foreground">{copy.emptyAssignments}</p>
         )}
         {assignments.map((a) => (
           <WorkRow key={a.id} a={a} />

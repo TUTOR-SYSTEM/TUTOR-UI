@@ -28,6 +28,8 @@ export type AllClassesDictionary = {
     edit: string;
     changeStatus: string;
     delete: string;
+    /** Tooltip của nút xoá khi lớp còn học sinh đang tham gia. */
+    deleteBlocked: string;
     statusSuccess: string;
     statusError: string;
   };
@@ -95,6 +97,7 @@ export const allClassesDictionary: Record<Language, AllClassesDictionary> = {
       edit: "Chỉnh sửa",
       changeStatus: "Đổi trạng thái",
       delete: "Xóa lớp",
+      deleteBlocked: "Lớp còn học sinh đang tham gia, không thể xoá",
       statusSuccess: "Đã cập nhật trạng thái lớp học",
       statusError: "Cập nhật trạng thái thất bại",
     },
@@ -130,10 +133,26 @@ export const allClassesDictionary: Record<Language, AllClassesDictionary> = {
     guide: {
       title: "Hướng dẫn sử dụng",
       steps: [
-        { n: 1, title: "Tìm lớp", body: "Gõ tên, mã lớp hoặc môn học vào ô tìm kiếm để lọc danh sách." },
-        { n: 2, title: "Lọc theo gia sư", body: "Chọn một gia sư để chỉ xem các lớp gia sư đó đang quản lý." },
-        { n: 3, title: "Lọc theo trạng thái", body: "Chọn Đang mở, Đã đóng hoặc Sắp mở để thu hẹp danh sách." },
-        { n: 4, title: "Chuyển trang", body: "Dùng phân trang ở cuối bảng khi có nhiều lớp học." },
+        {
+          n: 1,
+          title: "Tìm lớp",
+          body: "Gõ tên, mã lớp hoặc môn học vào ô tìm kiếm để lọc danh sách.",
+        },
+        {
+          n: 2,
+          title: "Lọc theo gia sư",
+          body: "Chọn một gia sư để chỉ xem các lớp gia sư đó đang quản lý.",
+        },
+        {
+          n: 3,
+          title: "Lọc theo trạng thái",
+          body: "Chọn Đang mở, Đã đóng hoặc Sắp mở để thu hẹp danh sách.",
+        },
+        {
+          n: 4,
+          title: "Chuyển trang",
+          body: "Dùng phân trang ở cuối bảng khi có nhiều lớp học.",
+        },
       ],
     },
   },
@@ -165,6 +184,8 @@ export const allClassesDictionary: Record<Language, AllClassesDictionary> = {
       edit: "Edit",
       changeStatus: "Change status",
       delete: "Delete class",
+      deleteBlocked:
+        "The class still has enrolled students and cannot be deleted",
       statusSuccess: "Class status updated",
       statusError: "Couldn't update the status",
     },
@@ -200,10 +221,26 @@ export const allClassesDictionary: Record<Language, AllClassesDictionary> = {
     guide: {
       title: "User guide",
       steps: [
-        { n: 1, title: "Find a class", body: "Type a name, code or subject in the search box to filter the list." },
-        { n: 2, title: "Filter by tutor", body: "Pick a tutor to see only the classes they manage." },
-        { n: 3, title: "Filter by status", body: "Choose Open, Closed or Upcoming to narrow the list." },
-        { n: 4, title: "Change page", body: "Use the pagination below the table when there are many classes." },
+        {
+          n: 1,
+          title: "Find a class",
+          body: "Type a name, code or subject in the search box to filter the list.",
+        },
+        {
+          n: 2,
+          title: "Filter by tutor",
+          body: "Pick a tutor to see only the classes they manage.",
+        },
+        {
+          n: 3,
+          title: "Filter by status",
+          body: "Choose Open, Closed or Upcoming to narrow the list.",
+        },
+        {
+          n: 4,
+          title: "Change page",
+          body: "Use the pagination below the table when there are many classes.",
+        },
       ],
     },
   },

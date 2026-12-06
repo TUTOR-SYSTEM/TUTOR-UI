@@ -6,18 +6,19 @@ import { BookOpen, ChevronRight, FileText, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { StudentSessionListItem } from "@/types/session.types";
 import {
-  SESSION_STATUS_META,
   StatusBadge,
   fmtDate,
   fmtTime,
 } from "./session-shared";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.ui";
+import { useSessionStatusMeta } from "@/hooks/useSessionStatusMeta.hook";
 
 export const StudentSessionsTable = ({
   sessions,
 }: {
   sessions: StudentSessionListItem[];
 }) => {
+  const { sessionMeta: SESSION_STATUS_META, exerciseMeta: EXERCISE_STATUS_META } = useSessionStatusMeta();
   const router = useRouter();
 
   return (

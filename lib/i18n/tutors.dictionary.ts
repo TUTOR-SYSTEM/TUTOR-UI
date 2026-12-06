@@ -57,6 +57,7 @@ export type TutorsDictionary = {
   rowActions: {
     edit: string;
     delete: string;
+    deleteBlocked: string;
     lock: string;
     unlock: string;
     password: string;
@@ -171,6 +172,7 @@ export const tutorsDictionary: Record<Language, TutorsDictionary> = {
     rowActions: {
       edit: "Chỉnh sửa",
       delete: "Xóa",
+      deleteBlocked: "Không thể xoá khi gia sư còn học sinh đang quản lý",
       lock: "Khoá tài khoản",
       unlock: "Mở khoá tài khoản",
       password: "Đặt mật khẩu",
@@ -323,6 +325,7 @@ export const tutorsDictionary: Record<Language, TutorsDictionary> = {
     rowActions: {
       edit: "Edit",
       delete: "Delete",
+      deleteBlocked: "Cannot delete while the tutor still manages students",
       lock: "Lock account",
       unlock: "Unlock account",
       password: "Set password",
@@ -426,8 +429,10 @@ export const tutorsDictionary: Record<Language, TutorsDictionary> = {
       schoolMax: "School must be at most 255 characters",
       passwordMin: "Password must be at least 8 characters",
       passwordMax: "Password must be at most 20 characters",
-      passwordLower: "Password must include at least one lowercase letter (a-z)",
-      passwordUpper: "Password must include at least one uppercase letter (A-Z)",
+      passwordLower:
+        "Password must include at least one lowercase letter (a-z)",
+      passwordUpper:
+        "Password must include at least one uppercase letter (A-Z)",
       passwordDigit: "Password must include at least one digit (0-9)",
       passwordSpecial: "Password must include at least one special character",
     },

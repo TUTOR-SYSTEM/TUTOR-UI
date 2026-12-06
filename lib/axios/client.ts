@@ -180,8 +180,8 @@ axiosInstance.interceptors.response.use(
       if (!alreadyRotated) {
         outcome = await refreshAccessTokenViaStore();
       }
-      if (outcome !== "refreshed") {
-        // Refresh thất bại (bị từ chối hoặc lỗi 5xx/mạng như 503): xóa phiên và về /login.
+      if (outcome === "rejected") {
+        // Refresh token bị từ chối: phiên thực sự hết hạn → xóa phiên và về /login.
         useAuthStore.getState().clearAuth();
         redirectToLogin();
         return Promise.reject(
@@ -191,6 +191,11 @@ axiosInstance.interceptors.response.use(
             normalizeResponseData(error.response?.data),
           ),
         );
+      }
+      if (outcome === "failed") {
+        // Lỗi tạm thời (mạng/5xx/timeout): giữ nguyên phiên để lần gọi sau refresh lại,
+        // chỉ reject request hiện tại — không đăng xuất người dùng.
+        return Promise.reject(toApiError(error));
       }
 
       const token = useAuthStore.getState().accessToken;

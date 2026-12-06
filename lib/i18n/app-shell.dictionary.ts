@@ -38,7 +38,6 @@ export type AppShellDictionary = {
     fees: string;
     discussions: string;
     aiChat: string;
-    users: string;
     reports: string;
     settings: string;
     curriculumOfChild: string;
@@ -110,7 +109,6 @@ const vi: AppShellDictionary = {
     fees: "Học phí",
     discussions: "Tin nhắn",
     aiChat: "AI Trợ lý",
-    users: "Người dùng",
     reports: "Báo cáo học tập",
     settings: "Cài đặt",
     curriculumOfChild: "Chương trình của con",
@@ -182,7 +180,6 @@ const en: AppShellDictionary = {
     fees: "Tuition",
     discussions: "Messages",
     aiChat: "AI Assistant",
-    users: "Users",
     reports: "Progress Reports",
     settings: "Settings",
     curriculumOfChild: "Child's Curriculum",

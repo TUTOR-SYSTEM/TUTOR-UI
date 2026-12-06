@@ -8,7 +8,8 @@ import { Dialog } from "@/components/ui/dialog-form.ui";
 import { Input } from "@/components/ui/input.ui";
 import { Label } from "@/components/ui/label.ui";
 import { FormField } from "@/components/ui/form-field.ui";
-import { axiosInstance, getErrorMessage } from "@/lib/axios";
+import { getErrorMessage } from "@/lib/axios";
+import { useChapterActions } from "@/lib/services/chapter.service";
 import { useCurriculumCopy } from "@/hooks/useCurriculumCopy.hook";
 
 type Props = {
@@ -31,6 +32,7 @@ export function CreateChapterDialog({
   const [desc, setDesc] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [nameError, setNameError] = useState<string | undefined>();
+  const { create } = useChapterActions();
 
   const handleSubmit = async () => {
     if (!title.trim()) {
@@ -39,7 +41,8 @@ export function CreateChapterDialog({
     }
     setSubmitting(true);
     try {
-      await axiosInstance.post(`/chapters/${frameworkId}`, {
+      await create.mutateAsync({
+        curriculumId: frameworkId,
         title: title.trim(),
         description: desc.trim() || undefined,
         order,
