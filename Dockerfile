@@ -1,32 +1,49 @@
 # syntax=docker/dockerfile:1
-# ---------- Stage 1: dependency ----------
+# Các target:
+#   - dev     : `next dev` + HMR, dùng cho `docker compose --profile dev up --watch ui-dev`
+#   - (mặc định, target cuối) : build production standalone, dùng cho service `ui`
+
+# ---------- Stage 1: deps (chỉ chạy lại khi package.json / bun.lock đổi) ----------
 FROM node:22-alpine AS deps
 WORKDIR /app
 RUN apk add --no-cache libc6-compat
 COPY --from=oven/bun:1-alpine /usr/local/bin/bun /usr/local/bin/bun
 COPY package.json bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \
- bun install --frozen-lockfile
-# ---------- Stage 2: build ----------
-FROM node:22-alpine AS build
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+    bun install --frozen-lockfile
+
+# ---------- Stage 2: dev ----------
+FROM deps AS dev
+# DOCKER_BUILD=1 để next.config.ts đặt turbopack.root = /app (thay vì /).
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    DOCKER_BUILD=1
+COPY . .
+EXPOSE 3000
+# Bind 0.0.0.0 để truy cập được từ ngoài container. Code thay đổi được compose watch
+# đồng bộ vào /app và Next HMR tự reload, không cần build lại image.
+CMD ["./node_modules/.bin/next", "dev", "-H", "0.0.0.0", "-p", "3000"]
+
+# ---------- Stage 3: build production ----------
+FROM deps AS build
 COPY . .
 # Biến NEXT_PUBLIC_* được "đóng" vào JS lúc build, nên phải có ở đây
 ARG NEXT_PUBLIC_API_URL=https://tutor.haiphan.org/api
 ARG NEXT_PUBLIC_THIRD_SERVICE_URL=http://localhost:4001
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
- NEXT_PUBLIC_THIRD_SERVICE_URL=$NEXT_PUBLIC_THIRD_SERVICE_URL \
- NEXT_TELEMETRY_DISABLED=1 \
- DOCKER_BUILD=1
-RUN npm run build
-# ---------- Stage 3: runtime ----------
+    NEXT_PUBLIC_THIRD_SERVICE_URL=$NEXT_PUBLIC_THIRD_SERVICE_URL \
+    NEXT_TELEMETRY_DISABLED=1 \
+    DOCKER_BUILD=1
+# Cache .next/cache giữa các lần build: lần build sau chỉ compile phần đã đổi.
+RUN --mount=type=cache,target=/app/.next/cache \
+    npm run build
+
+# ---------- Stage 4: runtime (production) ----------
 FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
- NEXT_TELEMETRY_DISABLED=1 \
- PORT=3000 \
- HOSTNAME=0.0.0.0
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static

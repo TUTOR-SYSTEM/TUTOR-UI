@@ -1,3 +1,6 @@
+# Production:  docker compose up -d --build ui
+# Dev (sửa code tự reload):  docker compose --profile dev up --build --watch ui-dev
+#   (luôn chỉ định tên service; `ui` và `ui-dev` cùng dùng cổng 8080 nên không chạy song song)
 services:
   ui:
     build:
@@ -11,11 +14,61 @@ services:
     env_file:
       - docker.env
     ports:
-      - "8080:8080"
+      - "8080:3000"
     networks:
       tutor_net:
         ipv4_address: 10.0.0.10
     restart: unless-stopped
+
+  ui-dev:
+    profiles: ["dev"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    image: ui-dev:latest
+    container_name: ui-dev
+    env_file:
+      - docker.env
+    ports:
+      - "8080:3000"
+    networks:
+      tutor_net:
+        ipv4_address: 10.0.0.11
+    develop:
+      watch:
+        # Sửa code (app/, components/, lib/, ...) → đồng bộ vào container, Next HMR tự cập nhật.
+        - action: sync
+          path: .
+          target: /app
+          ignore:
+            - node_modules/
+            - .next/
+            - .git/
+            - .claude/
+            - .vscode/
+            - docs/
+            - test/
+            - "*.md"
+            - "*.html"
+            - package.json
+            - bun.lock
+            - package-lock.json
+            - next.config.ts
+            - Dockerfile
+            - .dockerignore
+            - docker-compose.yml
+            - docker.env
+        # next.config.ts: Next chỉ đọc khi khởi động → đồng bộ rồi restart container.
+        - action: sync+restart
+          path: ./next.config.ts
+          target: /app/next.config.ts
+        # Đổi dependency → build lại image (bun install) rồi tạo lại container.
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./bun.lock
+    restart: "no"
 
 networks:
   tutor_net:

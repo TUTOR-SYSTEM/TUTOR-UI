@@ -1,4 +1,4 @@
-node_modules
+**/node_modules
 .next
 coverage
 .git
@@ -6,6 +6,14 @@ coverage
 .vscode
 .env*
 *.md
+*.html
 test
+docs
 Dockerfile
 .dockerignore
+.gitlab-ci.yml
+.railwayignore
+package-lock.json
+coverage_output.txt
+err.txt
+vitest-list.tmp.json
