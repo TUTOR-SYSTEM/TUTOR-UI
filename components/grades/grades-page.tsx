@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 
 import { useUserActions } from "@/lib/services/user.service";
-import { useAllClasses } from "@/lib/services/class.service";
+import { CLASSES_QUERY_KEY, useAllClasses } from "@/lib/services/class.service";
+import { SESSIONS_QUERY_KEY } from "@/lib/services/session.service";
+import { EXERCISES_QUERY_KEY } from "@/lib/services/exercise.service";
 import { useGet, useGetAll } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { getErrorMessage } from "@/lib/axios";
@@ -189,7 +191,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
     data: studentsRaw,
     isLoading: studentsLoading,
     error: studentsError,
-  } = useGet(["class-students", classId], `/classes/${classId}/students`, {
+  } = useGet([...CLASSES_QUERY_KEY, "students-lite", classId], `/classes/${classId}/students`, {
     enabled: !!classId,
   });
 
@@ -199,7 +201,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
   }, [studentsRaw]);
 
   const { data: sessionsRaw } = useGet(
-    ["class-sessions-lite", classId],
+    [...SESSIONS_QUERY_KEY, "class-lite", classId],
     "/sessions",
     { params: { classId, limit: 100 }, enabled: !!classId },
   );
@@ -219,7 +221,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
   const { data: exercisesData, isLoading: exercisesLoading } = useGetAll<
     ExerciseLite,
     { data: ExerciseLite[]; pagination: { totalPages: number } }
-  >(["class-exercises-all", classId], "/exercises", {
+  >([...EXERCISES_QUERY_KEY, "class-all", classId], "/exercises", {
     params: { classId },
     pick: (p) => p.data,
     enabled: !!classId,
@@ -609,7 +611,7 @@ const AllExercisesList = () => {
   const { data: exercisesData, isLoading, error } = useGetAll<
     ExerciseSummaryRow,
     ExerciseSummaryResponse
-  >(["tutor-exercises-all", tutorId], "/exercises", {
+  >([...EXERCISES_QUERY_KEY, "tutor-all", tutorId], "/exercises", {
     params: { tutorId },
     pick: (p) => p.data,
     enabled: !!tutorId,

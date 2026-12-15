@@ -20,6 +20,7 @@ import type {
   CreateTuitionPayload,
   TuitionRecord,
 } from "@/types";
+import { CLASSES_QUERY_KEY } from "@/lib/services/class.service";
 
 type ClassOption = {
   id: string;
@@ -65,7 +66,7 @@ export const CreateTuitionDialog = ({ classes, onClose }: Props) => {
   const { data: studentsRaw } = useGet<
     ApiResponse<StudentOption[]>,
     StudentOption[]
-  >(["class-students", classId], `/classes/${classId}/students`, {
+  >([...CLASSES_QUERY_KEY, "students-lite", classId], `/classes/${classId}/students`, {
     enabled: !!classId,
     select: (raw) => {
       const data = unwrapApiData<StudentOption[]>(raw);

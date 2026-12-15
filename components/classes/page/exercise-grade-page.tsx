@@ -19,6 +19,7 @@ import type {
 import { GradeWorkspace } from "../components/exercise-grade-workspace";
 import { useSessionGradingCopy } from "@/hooks/useSessionGradingCopy.hook";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
+import { CLASSES_QUERY_KEY } from "@/lib/services/class.service";
 
 /* ─── Types ─── */
 
@@ -70,7 +71,7 @@ export const ExerciseGradePage = ({
   );
 
   const { data: studentsRaw } = useGet(
-    ["class-students", classId],
+    [...CLASSES_QUERY_KEY, "students-lite", classId],
     `/classes/${classId}/students`,
     { enabled: !!classId },
   );

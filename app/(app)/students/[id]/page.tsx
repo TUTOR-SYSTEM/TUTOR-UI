@@ -131,7 +131,7 @@ export default function StudentDetailPage() {
     },
   ).list;
 
-  const exercisesList = exercises ?? [];
+  const exercisesList = useMemo(() => exercises ?? [], [exercises]);
 
   const gradedExercises = useMemo(
     () =>

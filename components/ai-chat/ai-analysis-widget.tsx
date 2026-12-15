@@ -92,6 +92,8 @@ function AiAnalysisWidgetInner() {
   );
 
   const runTask = async (task: AnalysisTask) => {
+    // sendMessage bỏ qua khi đang gửi; không đổi tiêu đề sang tác vụ khác trong lúc đó.
+    if (isSending) return;
     setRunStart(messages.length);
     setActiveTask(task);
     await sendMessage(task.prompt);
@@ -204,6 +206,7 @@ function AiAnalysisWidgetInner() {
                     type="button"
                     variant="ghost"
                     onClick={() => void runTask(task)}
+                    disabled={isSending}
                     className={cn(
                       "flex h-auto! w-full! items-start justify-start gap-3 rounded-xl border border-border bg-background p-3 text-left",
                       "transition-colors hover:border-primary/50 hover:bg-muted",
