@@ -6,7 +6,6 @@ import { SectionHeading } from "@/components/ui/section-heading.ui";
 import { Separator } from "@/components/ui/separator.ui";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import type { NotificationType } from "@/types";
-import { SaveButton } from "@/components/settings/settings-save-button";
 
 const TYPE_ORDER: NotificationType[] = ["SYSTEM", "TUITION", "STUDENT", "TUTOR"];
 
@@ -16,6 +15,12 @@ export function NotificationsPanel() {
   const schedule = copy.schedule[role];
   return (
     <div className="flex flex-col gap-2">
+      <p
+        role="note"
+        className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+      >
+        {copy.notSavedNotice}
+      </p>
       <SectionHeading>{copy.channelsTitle}</SectionHeading>
       <div className="rounded-lg border border-border-light divide-y divide-border-light px-4">
         {copy.channels.map((c, i) => (
@@ -52,8 +57,6 @@ export function NotificationsPanel() {
           </div>
         </>
       )}
-
-      <SaveButton />
     </div>
   );
 }

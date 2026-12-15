@@ -86,6 +86,8 @@ export type SettingsDictionary = {
   };
   notifications: {
     channelsTitle: string;
+    /** Báo rằng các tùy chọn này chưa được lưu (BE chưa có API cài đặt thông báo). */
+    notSavedNotice: string;
     channels: { label: string; desc: string }[];
     typesTitle: string;
     /** Tên loại (khớp enum `NotificationType` của BE). */
@@ -225,6 +227,7 @@ const vi: SettingsDictionary = {
   },
   notifications: {
     channelsTitle: "Kênh thông báo",
+    notSavedNotice: "Tùy chọn thông báo đang được hoàn thiện và chưa được lưu. Hiện tại bạn sẽ nhận mọi thông báo.",
     channels: [
       { label: "Thông báo trong ứng dụng", desc: "Hiển thị thông báo trực tiếp trên màn hình" },
       { label: "Email", desc: "Gửi tóm tắt thông báo về email" },
@@ -421,6 +424,7 @@ const en: SettingsDictionary = {
   },
   notifications: {
     channelsTitle: "Notification channels",
+    notSavedNotice: "Notification preferences are still in progress and are not saved yet. For now you receive every notification.",
     channels: [
       { label: "In-app notifications", desc: "Show notifications directly on screen" },
       { label: "Email", desc: "Send a notification summary by email" },
