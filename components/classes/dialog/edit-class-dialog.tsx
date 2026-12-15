@@ -57,6 +57,7 @@ import {
   toBackendSchedules,
 } from "@/components/classes/components/schedule-slots-editor";
 import type { ApiSchedule, ScheduleSlot } from "@/types/schedule.types";
+import { toLocalDateInput } from "@/lib/format/date-input";
 
 /* ─── Constants (match create-class-modal) ─── */
 
@@ -66,11 +67,7 @@ const BRAND = "#0E9F8E";
 
 const toDateInput = (iso: string) => {
   if (!iso) return "";
-  try {
-    return new Date(iso).toISOString().slice(0, 10);
-  } catch {
-    return "";
-  }
+  return toLocalDateInput(new Date(iso));
 };
 
 /* ─── Props ─── */
@@ -315,7 +312,10 @@ export function EditClassDialog({ classItem, onClose }: ClassesProps) {
   /* derive selected IDs — use override when user has made changes, else fall back to fetched */
   const selectedStudentIds =
     studentIdsOverride ?? currentStudentsData?.map((s) => s.id) ?? [];
-  const maxStudents = teachingType === "1-1" ? 1 : 10;
+  // Lớp nhóm giữ sĩ số đã đặt lúc tạo (2-10); chỉ mặc định 10 khi lớp đang là 1-1.
+  const groupMaxStudents =
+    classItem?.maxStudents && classItem.maxStudents > 1 ? classItem.maxStudents : 10;
+  const maxStudents = teachingType === "1-1" ? 1 : groupMaxStudents;
 
   const handleTeachingTypeChange = (value: "1-1" | "group") => {
     setTeachingType(value);
@@ -398,7 +398,7 @@ export function EditClassDialog({ classItem, onClose }: ClassesProps) {
       status: form.status,
       format: form.format,
       location: location || null,
-      maxStudents: teachingType === "1-1" ? 1 : 10,
+      maxStudents,
       // Admin không quản lý chương trình học ở popup này — không gửi để giữ nguyên giá trị hiện có.
       ...(role === "ADMIN"
         ? form.tutorId && form.tutorId !== classItem.tutorId

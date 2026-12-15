@@ -50,6 +50,7 @@ import type {
 import { currentPersonName } from "@/lib/format/person-name";
 import { currentLocaleTag } from "@/lib/i18n/locale-tag";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
+import { pickUploadFiles } from "@/lib/upload-policy";
 
 /* ─── Types ─── */
 type SessionStatus =
@@ -236,6 +237,10 @@ export const SessionDetailPage = ({
   const [importingKey, setImportingKey] = useState<string | null>(null);
   /* tutor uploads: which list is uploading right now + the hidden file inputs behind copy.addFileInput */
   const [uploadingType, setUploadingType] = useState<"theory" | "exercise" | null>(null);
+  // Mọi thao tác tệp đều PUT lại cả mảng theoryUrls/exerciseUrls từ `session` hiện tại,
+  // nên chạy song song sẽ ghi đè lẫn nhau. Chỉ cho một thao tác tệp chạy một lúc.
+  const fileBusy =
+    deletingKey !== null || uploadingType !== null || importingKey !== null || importing;
   const theoryFileInputRef = useRef<HTMLInputElement>(null);
   const exerciseFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -389,12 +394,14 @@ export const SessionDetailPage = ({
 
   /** Tutor tải tệp lên học liệu (bài giảng) hoặc bài tập về nhà của buổi: upload rồi ghi lại danh sách. */
   const handleUploadFiles = async (type: "theory" | "exercise", files: FileList | null) => {
-    if (!session || !files || files.length === 0) return;
+    if (!session || fileBusy) return;
+    const picked = pickUploadFiles(files);
+    if (picked.length === 0) return;
     setUploadingType(type);
     try {
       const field = type === "theory" ? "theoryUrls" : "exerciseUrls";
       const uploaded: SessionFile[] = [];
-      for (const file of Array.from(files)) {
+      for (const file of picked) {
         const result = await apiUploadFile(file);
         uploaded.push({ name: file.name, url: result.url, key: result.key });
       }
@@ -410,7 +417,7 @@ export const SessionDetailPage = ({
   };
 
   const handleDeleteFile = async (type: "theory" | "exercise", key: string) => {
-    if (!session) return;
+    if (!session || fileBusy) return;
     setDeletingKey(key);
     try {
       const field = type === "theory" ? "theoryUrls" : "exerciseUrls";
@@ -427,7 +434,7 @@ export const SessionDetailPage = ({
 
   /** Import materials from the linked curriculum lesson. Code hint: L→bài giảng, E→bài tập, else both. */
   const handleImport = async () => {
-    if (!session) return;
+    if (!session || fileBusy) return;
     const lessonId = form.lessonId || session.lessonId;
     if (!lessonId) {
       toast.error(copy.noCurriculumLesson);
@@ -483,7 +490,7 @@ export const SessionDetailPage = ({
 
   /** Add a single searched material (theory/exercise file) to the session. */
   const importSingleFile = async (item: MaterialItem) => {
-    if (!session) return;
+    if (!session || fileBusy) return;
     const field = item.type === "theory" ? "theoryUrls" : "exerciseUrls";
     if (session[field].some((f) => f.key === item.key)) {
       toast.info(copy.materialExists);
@@ -1127,7 +1134,7 @@ export const SessionDetailPage = ({
                   size="md"
                   onClick={handleImport}
                   loading={importing}
-                  disabled={isCompleted || importing}
+                  disabled={isCompleted || fileBusy}
                 >
                   <Import className="size-3.5" />
                   {copy.importAll}
@@ -1164,7 +1171,7 @@ export const SessionDetailPage = ({
                       key={file.key}
                       file={file}
                       deleting={deletingKey === file.key}
-                      disableDelete={isCompleted}
+                      disableDelete={isCompleted || fileBusy}
                       canDelete={isTutor}
                       onDelete={() => handleDeleteFile("theory", file.key)}
                     />
@@ -1186,7 +1193,7 @@ export const SessionDetailPage = ({
                   <Button
                     variant="outline"
                     onClick={() => theoryFileInputRef.current?.click()}
-                    disabled={isCompleted || uploadingType !== null}
+                    disabled={isCompleted || fileBusy}
                     loading={uploadingType === "theory"}
                     className="h-auto w-full gap-1.5 border-dashed py-2 text-sm text-muted-foreground hover:border-primary hover:text-primary"
                   >
@@ -1229,7 +1236,7 @@ export const SessionDetailPage = ({
                         key={file.key}
                         file={file}
                         deleting={deletingKey === file.key}
-                        disableDelete={isCompleted}
+                        disableDelete={isCompleted || fileBusy}
                         canDelete={isTutor}
                         onDelete={() => handleDeleteFile("exercise", file.key)}
                       />
@@ -1252,7 +1259,7 @@ export const SessionDetailPage = ({
                     <Button
                       variant="outline"
                       onClick={() => exerciseFileInputRef.current?.click()}
-                      disabled={isCompleted || uploadingType !== null}
+                      disabled={isCompleted || fileBusy}
                       loading={uploadingType === "exercise"}
                       className="h-auto w-full gap-1.5 border-dashed py-2 text-sm text-muted-foreground hover:border-primary hover:text-primary"
                     >

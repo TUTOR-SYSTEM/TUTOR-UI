@@ -131,6 +131,11 @@ export const CurriculumListPage = () => {
   const totalPages = pagination?.totalPages ?? 1;
   const totalFrameworks = pagination?.total ?? 0;
 
+  // Xóa dòng cuối của trang cuối: lùi về trang cuối còn dữ liệu thay vì hiện "trống".
+  if (pagination && page > Math.max(1, totalPages)) {
+    setPage(Math.max(1, totalPages));
+  }
+
   const columns: DataTableColumn<CurriculumFramework>[] = [
     {
       key: "stt",

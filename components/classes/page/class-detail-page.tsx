@@ -172,7 +172,7 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
     );
   };
 
-  const { mutate: updateSessionStatus } = useSessionActions().update;
+  const { mutateAsync: updateSessionStatusAsync } = useSessionActions().update;
   const { mutate: updateClass, isPending: classStatusUpdating } =
     useClassActions().update;
 
@@ -551,17 +551,9 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
     if (!status) return;
     setSessionBusy(true);
     try {
-      await Promise.all(
-        ids.map(
-          (id) =>
-            new Promise<void>((resolve, reject) => {
-              updateSessionStatus(
-                { id, status },
-                { onSuccess: () => resolve(), onError: reject },
-              );
-            }),
-        ),
-      );
+      // `mutateAsync` cho mỗi id: callback của `mutate` (v5) chỉ chạy cho lần gọi cuối,
+      // nên Promise bọc `mutate` sẽ không bao giờ xong khi chọn từ 2 buổi trở lên.
+      await Promise.all(ids.map((id) => updateSessionStatusAsync({ id, status })));
       toast.success(detail.sessions.changeStatusSuccess);
       clear();
       refetchSessions();
