@@ -55,16 +55,17 @@ export function useChatSocket({
     onUserStatusRef.current = onUserStatus;
   }, [onUserStatus]);
 
-  // Join/leave conversation room
+  // Join/leave conversation room. Phụ thuộc `isConnected` để join lại phòng sau khi reconnect
+  // (server bỏ socket khỏi mọi phòng khi mất kết nối).
   useEffect(() => {
-    if (!socket || !conversationId) return;
+    if (!socket || !conversationId || !isConnected) return;
 
     socket.emit("conversation:join", { conversationId });
 
     return () => {
       socket.emit("conversation:leave", { conversationId });
     };
-  }, [socket, conversationId]);
+  }, [socket, conversationId, isConnected]);
 
   // Listen for events
   useEffect(() => {

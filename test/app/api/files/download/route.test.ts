@@ -49,6 +49,7 @@ describe("GET /api/files/download", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/pdf");
     expect(res.headers.get("content-disposition")).toBe('attachment; filename="a.pdf"');
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("x-r2-internal")).toBeNull();
     expect(await res.text()).toBe("file-body");
   });

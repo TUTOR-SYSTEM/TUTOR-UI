@@ -1,7 +1,6 @@
 import axios from "axios";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8888";
+import { API_BASE_URL } from "@/lib/config";
 
 export const unwrapNestPayload = <T extends Record<string, unknown>>(
   body: unknown,
