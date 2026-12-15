@@ -12,7 +12,8 @@ services:
     image: ui:latest
     container_name: ui
     env_file:
-      - docker.env
+      - path: docker.env
+        required: false
     ports:
       - "8080:3000"
     networks:
@@ -29,7 +30,8 @@ services:
     image: ui-dev:latest
     container_name: ui-dev
     env_file:
-      - docker.env
+      - path: docker.env
+        required: false
     ports:
       - "8080:3000"
     networks:

@@ -1,4 +1,5 @@
-image: node:22
+# Checks run with Bun so CI installs exactly what bun.lock pins (same as the Dockerfile).
+image: oven/bun:1
 stages:
   - install
   - typecheck
@@ -16,10 +17,11 @@ stages:
 install:
   stage: install
   script:
-    - npm install
+    - bun install --frozen-lockfile
   artifacts:
     paths:
       - node_modules/
+    expire_in: 1 day
   rules: *rules_not_develop
 
 typecheck:
@@ -27,16 +29,15 @@ typecheck:
   dependencies:
     - install
   script:
-    - npm run typecheck
+    - bun run typecheck
   rules: *rules_not_develop
 
 lint:
   stage: lint
-  image: node:22
   dependencies:
     - install
   script:
-    - npm run lint
+    - bun run lint
   rules: *rules_not_develop
 
 test:
@@ -44,28 +45,22 @@ test:
   dependencies:
     - install
   script:
-    - npm run test
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "develop"'
-      when: never
-    - exists:
-        - "**/*.spec.ts"
-        - "**/*.test.ts"
-        - "**/*.spec.js"
-        - "**/*.test.js"
+    - bun run test
+  rules: *rules_not_develop
+
 build:
   stage: build
   dependencies:
     - install
   script:
-    - npm run build
+    - bun run build
   rules: *rules_not_develop
 
 deploy:
   stage: deploy
+  image: node:22
   before_script:
     - npm install -g @railway/cli
-
   script:
     - railway up --service=$RAILWAY_SERVICE
   rules:

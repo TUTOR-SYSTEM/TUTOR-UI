@@ -22,7 +22,6 @@ function getPageTitle(
     "/fees": pageTitles.fees,
     "/discussions": pageTitles.discussions,
     "/ai-chat": pageTitles.aiChat,
-    "/practice-exams": pageTitles.practiceExams,
     "/settings": pageTitles.settings,
     "/curriculum": pageTitles.curriculum,
     "/grades": pageTitles.grades,
