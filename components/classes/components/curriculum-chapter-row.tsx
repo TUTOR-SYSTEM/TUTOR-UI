@@ -106,8 +106,17 @@ export const ChapterRow = ({
     <Fragment>
       {/* Chapter row */}
       <TableRow
-        className="cursor-pointer bg-muted/20 hover:bg-muted/40"
+        className="cursor-pointer bg-muted/20 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((v) => !v);
+          }
+        }}
+        tabIndex={0}
+        aria-expanded={open}
       >
         <TableCell className="py-3.5 pl-4 align-middle">
           {open ? (

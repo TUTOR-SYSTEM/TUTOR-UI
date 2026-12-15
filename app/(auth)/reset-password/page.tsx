@@ -4,7 +4,7 @@ import ResetPass from "@/components/auth/reset-pass";
 import { AuthScreen } from "@/components/auth/auth-ui";
 
 export const metadata = {
-  title: "Đặt lại mật khẩu | Gia Sư Pro",
+  title: "Đặt lại mật khẩu",
   description: "Tạo mật khẩu mới cho tài khoản của bạn",
 };
 

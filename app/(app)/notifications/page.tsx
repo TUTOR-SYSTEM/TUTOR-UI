@@ -82,7 +82,7 @@ function DetailPanel({
   );
 
   return (
-    <div className="flex w-95 shrink-0 flex-col rounded-xl border border-border bg-card shadow-sm overflow-y-auto">
+    <div className="flex w-full flex-col overflow-y-auto rounded-xl border border-border bg-card shadow-sm lg:w-95 lg:shrink-0">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-border-light px-5 pt-5 pb-4">
         <span className={`rounded-md px-2.5 py-0.5 text-xs font-semibold ${badge}`}>
@@ -282,7 +282,7 @@ export default function NotificationsPage() {
 
       {/* ── Table + Detail Panel ── */}
       <div
-        className={`flex gap-4 ${selectedNotification ? "items-start" : ""}`}
+        className={`flex flex-col gap-4 lg:flex-row ${selectedNotification ? "lg:items-start" : ""}`}
       >
         {/* Table */}
         <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-sm">

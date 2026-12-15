@@ -12,11 +12,11 @@ export default function AppRootLayout({
 }>) {
   return (
     <AuthGuard>
-      <div className="flex h-screen w-full overflow-hidden">
+      <div className="flex h-dvh w-full overflow-hidden">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col bg-sidebar">
           <AppHeader />
-          <main className="flex-1 overflow-y-auto p-6 border rounded-bl-lg rounded-br-lg border-t-0 transform-gpu">
+          <main className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-6 border rounded-bl-lg rounded-br-lg border-t-0 transform-gpu">
             <RouteAccessGuard>
               <MustChangePasswordGuard>{children}</MustChangePasswordGuard>
             </RouteAccessGuard>

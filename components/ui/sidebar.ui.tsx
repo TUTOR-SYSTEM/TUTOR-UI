@@ -45,11 +45,43 @@ const SidebarSubItem = ({
   return <Link href={href}>{children}</Link>;
 };
 
-const SidebarProvider = ({ children }: { children: React.ReactNode }) => {
+/**
+ * Từ `lg` trở lên: cột cố định bên trái. Dưới `lg`: ngăn kéo trượt từ trái, mở bằng nút menu ở
+ * header (`open`), đóng khi bấm nền mờ hoặc Escape (`onClose`).
+ */
+const SidebarProvider = ({
+  children,
+  open = false,
+  onClose,
+  closeLabel = "Close menu",
+}: {
+  children: React.ReactNode;
+  open?: boolean;
+  onClose?: () => void;
+  closeLabel?: string;
+}) => {
   return (
-    <aside className="flex h-screen w-64 flex-col overflow-hidden bg-sidebar">
-      {children}
-    </aside>
+    <>
+      {open && (
+        <button
+          type="button"
+          aria-label={closeLabel}
+          onClick={onClose}
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+        />
+      )}
+      <aside
+        id="app-sidebar"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose?.();
+        }}
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-64 shrink-0 flex-col overflow-hidden bg-sidebar transition-transform lg:static lg:z-auto lg:translate-x-0 lg:transition-none ${
+          open ? "translate-x-0 shadow-xl" : "-translate-x-full"
+        }`}
+      >
+        {children}
+      </aside>
+    </>
   );
 };
 

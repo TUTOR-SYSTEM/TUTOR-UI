@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { BookOpen, Calendar, Layers, Pencil, Plus, Search} from "lucide-react";
 
 import type { CurriculumFramework } from "@/types";
@@ -97,7 +97,6 @@ const USAGE_GUIDE_WARNING = (
 /* ─── Main page ──────────────────────────────────────────── */
 
 export const CurriculumListPage = () => {
-  const router = useRouter();
   const copy = useCurriculumCopy();
 
   const [search, setSearch] = useState("");
@@ -163,13 +162,13 @@ export const CurriculumListPage = () => {
             <BookOpen className="size-4" />
           </span>
           <div className="min-w-0">
-            <p
-              className="truncate font-semibold leading-tight cursor-pointer transition-colors hover:text-primary"
-              onClick={() => router.push(`/curriculum/${fw.id}`)}
+            <Link
+              href={`/curriculum/${fw.id}`}
+              className="block truncate font-semibold leading-tight transition-colors hover:text-primary"
             >
               {fw.subject}
               {fw.grade ? copy.table.gradePrefix(fw.grade) : ""}
-            </p>
+            </Link>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {copy.table.codePrefix} {fw.code}
             </p>

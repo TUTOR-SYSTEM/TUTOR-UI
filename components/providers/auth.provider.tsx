@@ -145,6 +145,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => window.removeEventListener("storage", onStorage);
   }, [hasHydrated, clearAuth]);
 
+  // `<html lang>` theo ngôn ngữ đang chọn (trình đọc màn hình, dịch tự động, gạch nối).
+  const language = useLocaleStore((s) => s.language);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
   // Chuyển hướng khi đã đăng nhập nằm ở layout `(auth)`.
   return <>{children}</>;
 };

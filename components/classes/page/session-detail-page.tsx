@@ -50,7 +50,7 @@ import type {
 import { currentPersonName } from "@/lib/format/person-name";
 import { currentLocaleTag } from "@/lib/i18n/locale-tag";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
-import { pickUploadFiles } from "@/lib/upload-policy";
+import { UPLOAD_ACCEPT, pickUploadFiles } from "@/lib/upload-policy";
 
 /* ─── Types ─── */
 type SessionStatus =
@@ -1184,6 +1184,7 @@ export const SessionDetailPage = ({
                     ref={theoryFileInputRef}
                     type="file"
                     multiple
+                    accept={UPLOAD_ACCEPT}
                     className="hidden"
                     onChange={(e) => {
                       void handleUploadFiles("theory", e.target.files);
@@ -1250,6 +1251,7 @@ export const SessionDetailPage = ({
                       ref={exerciseFileInputRef}
                       type="file"
                       multiple
+                      accept={UPLOAD_ACCEPT}
                       className="hidden"
                       onChange={(e) => {
                         void handleUploadFiles("exercise", e.target.files);

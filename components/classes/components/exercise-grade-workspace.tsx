@@ -571,7 +571,7 @@ export const GradeWorkspace = ({
                 ref={answerKeyInputRef}
                 type="file"
                 multiple
-                accept="image/*,.pdf"
+                accept=".png,.jpg,.jpeg,.webp,.gif,.heic,.heif,.pdf"
                 className="hidden"
                 disabled={uploadingAnswerKey || !isTutor}
                 onChange={(e) => onPickAnswerKey(e.target.files)}

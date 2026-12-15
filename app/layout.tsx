@@ -30,10 +30,10 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Tutor Pro",
-    template: "%s | Tutor Pro",
+    default: "Gia Sư Pro",
+    template: "%s | Gia Sư Pro",
   },
-  description: "Theo doi thu chi va tai chinh ca nhan",
+  description: "Quản lý lớp học, lịch dạy, bài tập và học phí cho gia sư, học sinh và phụ huynh",
 };
 
 export default function RootLayout({
@@ -43,7 +43,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="vi"
       suppressHydrationWarning
       className={`${beVietnamPro.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >

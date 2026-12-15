@@ -20,6 +20,9 @@ export const ALLOWED_UPLOAD_EXTENSIONS: readonly string[] = [
   "mp3", "m4a", "wav", "mp4", "mov", "webm",
 ];
 
+/** Giá trị `accept` cho `<input type="file">`, khớp danh sách đuôi được phép (không có SVG). */
+export const UPLOAD_ACCEPT = ALLOWED_UPLOAD_EXTENSIONS.map((ext) => `.${ext}`).join(",");
+
 /**
  * Ai được upload tài liệu/đáp án theo nút trên UI: ADMIN/TUTOR. Học sinh upload bài nộp qua
  * trang nộp bài (BE lưu vào thư mục `submissions/`); PARENT không upload (gateway → 403).

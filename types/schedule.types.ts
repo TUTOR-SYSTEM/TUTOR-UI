@@ -66,6 +66,8 @@ export type ScheduleItem = ApiSchedule;
 
 /** Một khung lịch trong form: các thứ trong tuần dùng chung giờ, thời lượng, hình thức và địa điểm. */
 export type ScheduleSlot = {
+  /** Khóa ổn định cho React key (chỉ dùng ở UI, không gửi lên BE). */
+  uid?: string;
   days: string[];
   startTime: string;
   duration: string;

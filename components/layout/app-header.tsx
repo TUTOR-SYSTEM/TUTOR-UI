@@ -1,12 +1,13 @@
 "use client";
 
-import { Moon, Palette, Sun } from "lucide-react";
+import { Menu, Moon, Palette, Sun } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useTheme } from "@/components/providers/theme.provider";
 import { ThemePickerDialog } from "@/components/theme/theme-picker-dialog";
 import { LanguageToggle } from "@/components/auth/language-toggle";
 import { useAppShellCopy } from "@/hooks/useAppShellCopy.hook";
+import { useMobileNavStore } from "@/zustand/mobile-nav.store";
 
 function getPageTitle(
   pathname: string,
@@ -41,11 +42,24 @@ const AppHeader = () => {
   const { pageTitles, header } = useAppShellCopy();
 
   const ThemeIcon = resolvedTheme === "dark" ? Moon : Sun;
+  const mobileNavOpen = useMobileNavStore((s) => s.open);
+  const setMobileNavOpen = useMobileNavStore((s) => s.setOpen);
 
   return (
-    <header className="flex h-16 w-full items-center gap-4 border-b bg-card px-6">
+    <header className="flex h-16 w-full items-center gap-2 border-b bg-card px-4 sm:gap-4 lg:px-6">
+      <button
+        type="button"
+        aria-label={header.openMenu}
+        aria-controls="app-sidebar"
+        aria-expanded={mobileNavOpen}
+        onClick={() => setMobileNavOpen(true)}
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted transition-colors lg:hidden"
+      >
+        <Menu className="size-5" />
+      </button>
+
       {/* Page title */}
-      <h1 className="flex-1 text-xl font-bold text-foreground">
+      <h1 className="min-w-0 flex-1 truncate text-lg font-bold text-foreground sm:text-xl">
         {getPageTitle(pathname, pageTitles)}
       </h1>
 

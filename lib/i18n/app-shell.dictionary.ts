@@ -57,6 +57,8 @@ export type AppShellDictionary = {
   header: {
     toggleTheme: string;
     colorTheme: string;
+    openMenu: string;
+    closeMenu: string;
     language: string;
   };
   themePicker: {
@@ -128,6 +130,8 @@ const vi: AppShellDictionary = {
   header: {
     toggleTheme: "Chuyển giao diện",
     colorTheme: "Màu chủ đề",
+    openMenu: "Mở menu",
+    closeMenu: "Đóng menu",
     language: "Ngôn ngữ",
   },
   themePicker: {
@@ -199,6 +203,8 @@ const en: AppShellDictionary = {
   header: {
     toggleTheme: "Toggle theme",
     colorTheme: "Color theme",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
     language: "Language",
   },
   themePicker: {

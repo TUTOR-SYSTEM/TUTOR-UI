@@ -3,7 +3,7 @@ import { AuthScreen } from "@/components/auth/auth-ui";
 import { RegisterTopRight } from "@/components/auth/auth-top-right";
 
 export const metadata = {
-  title: "Đăng ký | Gia Sư Pro",
+  title: "Đăng ký",
   description: "Tạo tài khoản để bắt đầu quản lý lớp học",
 };
 

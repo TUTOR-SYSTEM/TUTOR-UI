@@ -9,7 +9,7 @@ import { useEffect } from "react";
  */
 export function useDocumentTitle(title: string) {
   useEffect(() => {
-    const full = `${title} | Tutor Pro`;
+    const full = `${title} | Gia Sư Pro`;
     const apply = () => {
       if (document.title !== full) document.title = full;
     };

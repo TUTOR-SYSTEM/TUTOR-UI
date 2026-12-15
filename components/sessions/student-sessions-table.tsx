@@ -45,7 +45,12 @@ export const StudentSessionsTable = ({
               <TableRow
                 key={s.id}
                 onClick={() => router.push(`/sessions/${s.id}`)}
-                className="group cursor-pointer border-b border-border/40 transition-colors last:border-0 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/10"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && e.target === e.currentTarget) router.push(`/sessions/${s.id}`);
+                }}
+                tabIndex={0}
+                role="link"
+                className="group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring border-b border-border/40 transition-colors last:border-0 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/10"
               >
                 <TableCell className="px-4 py-3">
                   <span className="inline-flex size-9 flex-col items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">

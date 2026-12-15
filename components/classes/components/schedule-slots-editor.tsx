@@ -45,6 +45,10 @@ const addMinutes = (time: string, minutes: number) => {
   return `${hh}:${mm}`;
 };
 
+let slotUidSeq = 0;
+/** Khóa mới cho một slot lịch, để thêm/xóa slot không làm lệch state của slot khác. */
+export const newSlotUid = () => `slot-${++slotUidSeq}`;
+
 /** "HH:mm:ss" from the API → "HH:mm". */
 const hhmm = (time: string) => time.slice(0, 5);
 
@@ -80,6 +84,7 @@ export function slotsFromSchedules(items: ApiSchedule[]): ScheduleSlot[] {
       if (day && !slot.days.includes(day)) slot.days.push(day);
     } else {
       slots.set(groupKey, {
+        uid: newSlotUid(),
         days: day ? [day] : [],
         startTime: start,
         duration,
@@ -133,7 +138,14 @@ export function ScheduleSlotsEditor({
   const addSlot = () =>
     onChange([
       ...schedules,
-      { days: [], startTime: "08:00", duration: "90 phút", format: defaultFormat, location: defaultLocation },
+      {
+        uid: newSlotUid(),
+        days: [],
+        startTime: "08:00",
+        duration: "90 phút",
+        format: defaultFormat,
+        location: defaultLocation,
+      },
     ]);
   const removeSlot = (i: number) => onChange(schedules.filter((_, idx) => idx !== i));
   const updateSlot = (i: number, f: Exclude<keyof ScheduleSlot, "days">, v: string) =>
@@ -168,7 +180,7 @@ export function ScheduleSlotsEditor({
             <div className="space-y-3">
               {schedules.map((slot, idx) => (
                 <div
-                  key={idx}
+                  key={slot.uid ?? `slot-index-${idx}`}
                   className="rounded-xl border border-[#E7EEEC] dark:border-border bg-[#F3F7F5]/50 dark:bg-muted/50 p-4"
                 >
                   <div className="mb-3 flex items-center justify-between">
@@ -179,6 +191,7 @@ export function ScheduleSlotsEditor({
                       <button
                         type="button"
                         onClick={() => removeSlot(idx)}
+                        aria-label={copy.removeSlotLabel(idx + 1)}
                         className="flex size-6 items-center justify-center rounded text-[#9AAEA9] dark:text-muted-foreground hover:bg-red-50 hover:text-red-500 transition-colors"
                       >
                         <DeleteIcon />
@@ -193,6 +206,7 @@ export function ScheduleSlotsEditor({
                         key={day}
                         type="button"
                         onClick={() => toggleDay(idx, day)}
+                        aria-pressed={slot.days.includes(day)}
                         className="flex h-8 w-9 items-center justify-center rounded-lg text-xs font-medium transition-colors"
                         style={
                           slot.days.includes(day)

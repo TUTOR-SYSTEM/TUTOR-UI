@@ -50,9 +50,9 @@ export default function SettingsPage() {
     : (visibleTabs[0]?.id ?? "profile");
 
   return (
-    <div className="flex gap-6 min-h-full">
+    <div className="flex min-h-full flex-col gap-6 lg:flex-row">
       {/* Sidebar nav */}
-      <aside className="w-56 shrink-0">
+      <aside className="w-full lg:w-56 lg:shrink-0">
         <nav className="flex flex-col gap-1">
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
@@ -62,6 +62,7 @@ export default function SettingsPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
+                aria-current={active ? "page" : undefined}
                 className={`flex h-auto! w-full items-center justify-start gap-3 rounded-xl px-3 py-2.5 text-left font-normal text-sm transition-colors ${
                   active
                     ? "bg-primary text-white hover:bg-primary hover:text-white"
