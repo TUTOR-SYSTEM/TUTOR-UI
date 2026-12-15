@@ -97,7 +97,7 @@ describe("LoginForm", () => {
       render(<LoginForm />);
       expect(screen.getByRole("heading", { name: t.heading })).toBeInTheDocument();
       expect(screen.getByText(t.subtitle)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: t.roleAdmin })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: t.roleTutor })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: t.roleStudent })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: t.roleParent })).toBeInTheDocument();
     });
@@ -135,7 +135,7 @@ describe("LoginForm", () => {
       expect(container.querySelector("#identifier")).not.toBeNull();
       expect(container.querySelector("#email")).toBeNull();
 
-      chooseRole(t.roleAdmin);
+      chooseRole(t.roleTutor);
       expect(container.querySelector("#email")).not.toBeNull();
       expect(container.querySelector("#identifier")).toBeNull();
     });
