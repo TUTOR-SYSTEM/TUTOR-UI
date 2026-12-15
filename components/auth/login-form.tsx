@@ -41,7 +41,7 @@ function pickAccessToken(data: LoginResponse): string | undefined {
 
 export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
   const router = useRouter();
-  const { isAuthenticated, startSession } = useAuth();
+  const { startSession } = useAuth();
   const { login: t, shared } = useAuthCopy();
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<Role>("admin");
@@ -63,10 +63,6 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
       password: "",
     },
   });
-
-  useEffect(() => {
-    if (isAuthenticated) router.replace("/");
-  }, [isAuthenticated, router]);
 
   // OAuth callback quay về `/login?error=oauth_failed`: báo lỗi rồi xóa param khỏi URL để
   // reload/back không hiện lại toast.

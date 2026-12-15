@@ -1,6 +1,7 @@
 import axios from "axios";
 
 import { postAuthRefresh } from "@/lib/axios/auth-refresh";
+import { getAccessToken } from "@/lib/axios/auth-storage";
 import { useAuthStore } from "@/zustand/auth.store";
 
 /**
@@ -32,10 +33,31 @@ export const performRefresh = async (): Promise<RefreshOutcome> => {
   }
 };
 
-/** Một phiên refresh dùng chung cho mọi request 401 đồng thời. */
+const REFRESH_LOCK_NAME = "tutor-auth-refresh";
+
+/**
+ * Refresh có khóa giữa các tab (Web Locks API). Tab đến sau chờ tab đang refresh xong; nếu token
+ * trong localStorage đã đổi thì dùng luôn token đó, không gọi `/auth/refresh` lần nữa (BE xoay
+ * vòng refresh cookie nên lần gọi thứ hai sẽ bị từ chối và đăng xuất).
+ */
+const refreshAcrossTabs = async (): Promise<RefreshOutcome> => {
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  if (!locks?.request) return performRefresh();
+  const tokenBefore = getAccessToken();
+  return locks.request(REFRESH_LOCK_NAME, async () => {
+    const tokenNow = getAccessToken();
+    if (tokenNow && tokenNow !== tokenBefore) {
+      useAuthStore.getState().setCredentials({ accessToken: tokenNow });
+      return "refreshed" as const;
+    }
+    return performRefresh();
+  });
+};
+
+/** Một phiên refresh dùng chung cho mọi request 401 đồng thời (trong tab và giữa các tab). */
 export const refreshAccessTokenViaStore = (): Promise<RefreshOutcome> => {
   if (!refreshInFlight) {
-    refreshInFlight = performRefresh().finally(() => {
+    refreshInFlight = refreshAcrossTabs().finally(() => {
       refreshInFlight = null;
     });
   }

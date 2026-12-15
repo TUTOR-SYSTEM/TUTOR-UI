@@ -248,7 +248,9 @@ export default function HomePage() {
           <p className="mt-1 text-sm opacity-80">
             {isLoading
               ? copy.banner.loading
-              : schedule.length > 0
+              : isError
+                ? copy.overviewError
+                : schedule.length > 0
                 ? `${copy.banner.hasSessionsPrefix} ${schedule.length} ${
                     isLearnerView
                       ? copy.banner.hasSessionsSuffixStudent
@@ -271,7 +273,7 @@ export default function HomePage() {
 
       {/* ── Stat cards ── */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {isLoading
+        {isLoading || isError
           ? Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
@@ -360,6 +362,15 @@ export default function HomePage() {
                     {copy.schedule.loading}
                   </TableCell>
                 </TableRow>
+              ) : isError ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={4}
+                    className="px-5 py-8 text-center text-red-600 dark:text-red-400"
+                  >
+                    {copy.overviewError}
+                  </TableCell>
+                </TableRow>
               ) : schedule.length === 0 ? (
                 <TableRow>
                   <TableCell
@@ -423,6 +434,10 @@ export default function HomePage() {
             {isLoading ? (
               <div className="px-5 py-8 text-center text-sm text-muted-foreground">
                 {copy.notifications.loading}
+              </div>
+            ) : isError ? (
+              <div className="px-5 py-8 text-center text-sm text-red-600 dark:text-red-400">
+                {copy.overviewError}
               </div>
             ) : notifications.length === 0 ? (
               <div className="px-5 py-8 text-center text-sm text-muted-foreground">
