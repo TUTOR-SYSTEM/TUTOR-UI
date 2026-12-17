@@ -84,12 +84,10 @@ const MenuPopover = ({
     setPosition({ ...vertical, ...horizontal });
   }, [align, side]);
 
+  // The menu only renders while `open`, and this runs before paint on every open,
+  // so an old position is never shown; no need to reset it on close.
   useLayoutEffect(() => {
-    if (!open) {
-      setPosition(null);
-      return;
-    }
-    updatePosition();
+    if (open) updatePosition();
   }, [open, updatePosition]);
 
   useEffect(() => {
