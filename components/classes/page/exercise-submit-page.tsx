@@ -39,7 +39,6 @@ import { useGet } from "@/lib/axios/query";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { StagedFileTile } from "../components/staged-file-tile";
 import type {
-  ExerciseDetail,
   SessionFile,
   UploadResult,
 } from "@/types/session.types";
@@ -50,10 +49,11 @@ import {
   fmtDateTime,
   fmtTime,
 } from "@/components/sessions/session-shared";
-import { pickUploadFiles } from "@/lib/upload-policy";
+import { UPLOAD_ACCEPT, pickUploadFiles } from "@/lib/upload-policy";
 import { useExerciseSubmitCopy } from "@/hooks/useExerciseSubmitCopy.hook";
 import { useSessionStatusMeta } from "@/hooks/useSessionStatusMeta.hook";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
+import { SUBMISSION_LOOKUP_LIMIT, pickSubmission } from "@/lib/exercises/pick-submission";
 
 /* ─── Upload form helpers ─────────────────────────────────────────────────── */
 
@@ -168,13 +168,14 @@ export const ExerciseSubmitPage = ({
 
   /* ── My submission for this session ── */
   const { data: exercises, isLoading: exerciseLoading } = useExerciseActions({
-    list: { sessionId, studentId: studentId ?? undefined, limit: 1 },
+    list: { sessionId, studentId: studentId ?? undefined, limit: SUBMISSION_LOOKUP_LIMIT },
     listOptions: { enabled: !!sessionId && !!studentId },
   }).list;
 
-  const submission = useMemo<ExerciseDetail | null>(
-    // bản ASSIGNED (giao, chưa nộp) chưa phải bài đã nộp
-    () => exercises?.find((e) => e.status !== "ASSIGNED") ?? null,
+  // `submission`: bài đã nộp (để hiển thị); `submitTarget`: bản cần PATCH khi nộp,
+  // gồm cả bản ASSIGNED gia sư đã giao, để không POST thêm bài trùng.
+  const { submitted: submission, target: submitTarget } = useMemo(
+    () => pickSubmission(exercises),
     [exercises],
   );
 
@@ -289,8 +290,8 @@ export const ExerciseSubmitPage = ({
     }
     setSubmitting(true);
     try {
-      if (submission) {
-        await axiosInstance.patch(`/exercises/${submission.id}/submit`, {
+      if (submitTarget) {
+        await axiosInstance.patch(`/exercises/${submitTarget.id}/submit`, {
           exerciseUrls: staged,
         });
       } else {
@@ -312,7 +313,7 @@ export const ExerciseSubmitPage = ({
       setSubmitting(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [staged, studentId, tutorId, submission, sessionId, session?.lessonId]);
+  }, [staged, studentId, tutorId, submitTarget, sessionId, session?.lessonId]);
 
   /* ── Loading / error states ── */
   if (sessionLoading) {
@@ -646,7 +647,7 @@ export const ExerciseSubmitPage = ({
                           onDragLeave={onDragLeave}
                           onDrop={onDrop}
                           className={cn(
-                            "flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed px-4 py-10 text-center transition-colors",
+                            "flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed px-4 py-10 text-center transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
                             isDragging
                               ? "border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/10"
                               : "border-border/70 bg-muted/20 hover:border-emerald-400 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/10",
@@ -657,8 +658,8 @@ export const ExerciseSubmitPage = ({
                             ref={fileInputRef}
                             type="file"
                             multiple
-                            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar"
-                            className="hidden"
+                            accept={UPLOAD_ACCEPT}
+                            className="sr-only"
                             disabled={uploading || isParent}
                             onChange={(e) => onPickFiles(e.target.files)}
                           />
@@ -710,7 +711,7 @@ export const ExerciseSubmitPage = ({
                               onDragLeave={onDragLeave}
                               onDrop={onDrop}
                               className={cn(
-                                "flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed text-center transition-colors",
+                                "flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed text-center transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
                                 isDragging
                                   ? "border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/10"
                                   : "border-border/70 bg-muted/20 hover:border-emerald-400 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/10",
@@ -721,8 +722,8 @@ export const ExerciseSubmitPage = ({
                                 ref={fileInputRef}
                                 type="file"
                                 multiple
-                                accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar"
-                                className="hidden"
+                                accept={UPLOAD_ACCEPT}
+                                className="sr-only"
                                 disabled={uploading}
                                 onChange={(e) => onPickFiles(e.target.files)}
                               />

@@ -38,7 +38,8 @@ type CurriculumPayload = {
   code: string;
   grade: string;
   courseTime: string;
-  description?: string;
+  /** `null` xóa mô tả cũ khi sửa; `undefined` = giữ nguyên. */
+  description?: string | null;
 };
 
 /* ─── schema ─── */
@@ -233,7 +234,8 @@ export function CurriculumFormDialog({ open, initial, onClose }: Props) {
       code: values.code.trim().toUpperCase(),
       grade: values.grade.trim(),
       courseTime: values.courseTime,
-      description: values.description?.trim() || undefined,
+      // Khi sửa: ô trống gửi `null` để xóa mô tả cũ (`undefined` bị BE coi là giữ nguyên).
+      description: values.description?.trim() || (isEdit ? null : undefined),
     };
     if (isEdit) {
       updateMutation.mutate(payload);

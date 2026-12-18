@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Link from "next/link";
 import { Clock, Loader2, Search, X } from "lucide-react";
@@ -15,6 +15,7 @@ import { getErrorMessage } from "@/lib/axios";
 import { safeRedirectHref } from "@/lib/notification-redirect";
 import { cn } from "@/lib/utils";
 import { useNotificationsCopy } from "@/hooks/useNotificationsCopy.hook";
+import { useDebounce } from "@/hooks/useDebounce.hook";
 import type {
   NotificationsDictionary,
 } from "@/lib/i18n/notifications.dictionary";
@@ -81,7 +82,7 @@ function DetailPanel({
   );
 
   return (
-    <div className="flex w-95 shrink-0 flex-col rounded-xl border border-border bg-card shadow-sm overflow-y-auto">
+    <div className="flex w-full flex-col overflow-y-auto rounded-xl border border-border bg-card shadow-sm lg:w-95 lg:shrink-0">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-border-light px-5 pt-5 pb-4">
         <span className={`rounded-md px-2.5 py-0.5 text-xs font-semibold ${badge}`}>
@@ -149,6 +150,8 @@ export default function NotificationsPage() {
   const queryClient = useQueryClient();
   const copy = useNotificationsCopy();
   const [search, setSearch] = useState("");
+  // 300ms debounce: không gọi API mỗi phím gõ.
+  const debouncedSearch = useDebounce(search.trim(), 300);
   const [activeTab, setActiveTab] = useState<NotificationType | "">("");
   const [page, setPage] = useState(1);
   // Giữ nguyên object đã chọn thay vì tra lại trong list của trang hiện tại — đổi trang/tab/
@@ -163,14 +166,15 @@ export default function NotificationsPage() {
     () => ({
       page,
       limit: PAGE_SIZE,
-      search: search.trim() || undefined,
+      search: debouncedSearch || undefined,
       type: activeTab || undefined,
     }),
-    [page, search, activeTab],
+    [page, debouncedSearch, activeTab],
   );
 
   const notificationActions = useNotificationActions({
     list: params,
+    listOptions: { placeholderData: keepPreviousData },
     detailId: selected?.id,
     detailOptions: { enabled: !!selected },
   });
@@ -278,7 +282,7 @@ export default function NotificationsPage() {
 
       {/* ── Table + Detail Panel ── */}
       <div
-        className={`flex gap-4 ${selectedNotification ? "items-start" : ""}`}
+        className={`flex flex-col gap-4 lg:flex-row ${selectedNotification ? "lg:items-start" : ""}`}
       >
         {/* Table */}
         <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-sm">

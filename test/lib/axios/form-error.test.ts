@@ -64,7 +64,7 @@ describe("handleFormApiError", () => {
     );
     expect(form.getFieldState("email").error).toBeUndefined();
     // Nothing maps to a field, so the root error takes the first `errors` message.
-    expect(form.getFieldState("root.serverError" as never).error?.message).toBe("no field");
+    expect(form.getFieldState("root.serverError" as Parameters<typeof form.getFieldState>[0]).error?.message).toBe("no field");
   });
 
   it("maps zod-style `issues` paths when no `errors` are present", () => {
@@ -84,7 +84,7 @@ describe("handleFormApiError", () => {
       form.setError,
       "Fallback",
     );
-    expect(form.getFieldState("root.serverError" as never).error?.message).toBe("Dữ liệu không hợp lệ");
+    expect(form.getFieldState("root.serverError" as Parameters<typeof form.getFieldState>[0]).error?.message).toBe("Dữ liệu không hợp lệ");
   });
 });
 

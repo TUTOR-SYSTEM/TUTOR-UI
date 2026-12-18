@@ -45,3 +45,15 @@ next-env.d.ts
 
 # Jev router skill dependencies
 .claude/skills/*/node_modules/
+
+# local reports and scratch output
+err.txt
+coverage_output.txt
+*.tmp.json
+/report.*
+
+# local docker env (copy docker.env.example)
+docker.env
+
+# Bun is the package manager (bun.lock)
+package-lock.json

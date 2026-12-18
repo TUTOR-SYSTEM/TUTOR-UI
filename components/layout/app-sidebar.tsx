@@ -32,6 +32,7 @@ import type { AppShellDictionary } from "@/lib/i18n/app-shell.dictionary";
 import MenuPopover from "@/components/ui/menu-popover.ui";
 import { CHAT_AVAILABLE } from "@/lib/chat/availability";
 import Image from "next/image";
+import { useMobileNavStore } from "@/zustand/mobile-nav.store";
 
 type NavItem = {
   key: keyof AppShellDictionary["nav"];
@@ -159,8 +160,11 @@ function stringToHash(str: string): number {
 const AppSidebar = () => {
   const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
+  const mobileNavOpen = useMobileNavStore((s) => s.open);
+  const setMobileNavOpen = useMobileNavStore((s) => s.setOpen);
+  const closeMobileNav = () => setMobileNavOpen(false);
   const role = useCurrentUserRole();
-  const { brand, nav, roleLabels, userMenu } = useAppShellCopy();
+  const { brand, nav, roleLabels, userMenu, header } = useAppShellCopy();
 
   /* Tin nhắn ẩn khi chat chưa khả dụng (gateway chưa proxy /chat). */
   const mainItems: NavItem[] = roleNav[role].filter(
@@ -181,6 +185,8 @@ const AppSidebar = () => {
       <Link
         key={item.url}
         href={item.url}
+        onClick={closeMobileNav}
+        aria-current={active ? "page" : undefined}
         className={`flex h-10 w-full items-center gap-3 rounded-lg px-3.25 text-sm font-medium transition-colors ${
           active
             ? "bg-sidebar-primary text-sidebar-primary-foreground font-semibold"
@@ -212,6 +218,7 @@ const AppSidebar = () => {
 
   /** Thu hồi session phía server trước; dù lỗi mạng vẫn xóa state local và về trang đăng nhập. */
   const signOut = () => {
+    closeMobileNav();
     logout.mutate(undefined, {
       onSettled: () => {
         clearSession();
@@ -221,7 +228,11 @@ const AppSidebar = () => {
   };
 
   return (
-    <SidebarProvider>
+    <SidebarProvider
+      open={mobileNavOpen}
+      onClose={closeMobileNav}
+      closeLabel={header.closeMenu}
+    >
       {/* Header */}
       <div className="flex items-center gap-2.75 px-6 pt-6 pb-4">
         <div className="flex size-9.5 shrink-0 items-center justify-center rounded-[11px] bg-linear-to-br from-primary to-primary-hover text-[18px] font-extrabold text-primary-foreground">
@@ -250,7 +261,11 @@ const AppSidebar = () => {
       <div className="px-4 pb-6 pt-4">
         <MenuPopover
           trigger={
-            <div className="flex cursor-pointer items-center gap-2.75 rounded-[14px] bg-muted/50 p-3">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              className="flex w-full cursor-pointer items-center gap-2.75 rounded-[14px] bg-muted/50 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               {user?.avatar ? (
                 <Image
                   width={40}
@@ -274,13 +289,15 @@ const AppSidebar = () => {
                   {(role === "TUTOR" && user?.subjects) || roleLabels[role]}
                 </div>
               </div>
-            </div>
+            </button>
           }
           align="start"
           side="top"
+          fullWidth
         >
           <Link
             href="/settings"
+            onClick={closeMobileNav}
             className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
           >
             <Settings className="size-4" />

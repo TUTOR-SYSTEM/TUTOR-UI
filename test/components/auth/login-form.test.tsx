@@ -97,7 +97,7 @@ describe("LoginForm", () => {
       render(<LoginForm />);
       expect(screen.getByRole("heading", { name: t.heading })).toBeInTheDocument();
       expect(screen.getByText(t.subtitle)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: t.roleAdmin })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: t.roleTutor })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: t.roleStudent })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: t.roleParent })).toBeInTheDocument();
     });
@@ -135,7 +135,7 @@ describe("LoginForm", () => {
       expect(container.querySelector("#identifier")).not.toBeNull();
       expect(container.querySelector("#email")).toBeNull();
 
-      chooseRole(t.roleAdmin);
+      chooseRole(t.roleTutor);
       expect(container.querySelector("#email")).not.toBeNull();
       expect(container.querySelector("#identifier")).toBeNull();
     });
@@ -367,13 +367,8 @@ describe("LoginForm", () => {
     });
   });
 
+  // Redirecting a signed-in user away from /login is done once, by the (auth) layout.
   describe("auth redirect", () => {
-    it("redirects to home when the user is already authenticated", () => {
-      useAuthStore.setState({ accessToken: "t", user: { id: "u" } as never, sessionChecked: true }, false);
-      render(<LoginForm />);
-      expect(router.replace).toHaveBeenCalledWith("/");
-    });
-
     it("does not redirect when there is no session", () => {
       render(<LoginForm />);
       expect(router.replace).not.toHaveBeenCalled();

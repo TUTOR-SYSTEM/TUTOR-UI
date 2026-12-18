@@ -26,10 +26,11 @@ import { SESSIONS_QUERY_KEY } from "@/lib/services/session.service";
 import { useScheduleCopy } from "@/hooks/useScheduleCopy.hook";
 import { FieldError } from "../components/field-error";
 import { ClassLocationHint } from "../components/class-location-hint";
+import { toLocalDateInput } from "@/lib/format/date-input";
 
 /* ─── Helpers ─── */
 
-const todayInput = () => new Date().toISOString().slice(0, 10);
+const todayInput = () => toLocalDateInput(new Date());
 
 /** Thứ (JS getDay) → `dayOfWeek` của BE. */
 const DAY_KEYS = [

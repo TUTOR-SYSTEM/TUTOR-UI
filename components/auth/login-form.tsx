@@ -41,17 +41,17 @@ function pickAccessToken(data: LoginResponse): string | undefined {
 
 export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
   const router = useRouter();
-  const { isAuthenticated, startSession } = useAuth();
+  const { startSession } = useAuth();
   const { login: t, shared } = useAuthCopy();
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<Role>("admin");
+  const [role, setRole] = useState<Role>("tutor");
 
   const roles: {
     key: Role;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
-    { key: "admin", label: t.roleAdmin, icon: GraduationCap },
+    { key: "tutor", label: t.roleTutor, icon: GraduationCap },
     { key: "student", label: t.roleStudent, icon: User },
     { key: "parent", label: t.roleParent, icon: Users },
   ];
@@ -63,10 +63,6 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
       password: "",
     },
   });
-
-  useEffect(() => {
-    if (isAuthenticated) router.replace("/");
-  }, [isAuthenticated, router]);
 
   // OAuth callback quay về `/login?error=oauth_failed`: báo lỗi rồi xóa param khỏi URL để
   // reload/back không hiện lại toast.
@@ -127,7 +123,7 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
       onError: handleLoginError,
     };
 
-    if (role === "admin") {
+    if (role === "tutor") {
       const email = values.email?.trim() ?? "";
       if (!email) {
         form.setError("email", { message: shared.requiredField });
@@ -194,7 +190,7 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
 
       {/* Form */}
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        {role === "admin" ? (
+        {role === "tutor" ? (
           <AuthTextField
             id="email"
             label={t.emailLabel}

@@ -4,7 +4,7 @@ import { OAuthCallback } from "@/components/auth/oauth-callback";
 import { AuthScreen } from "@/components/auth/auth-ui";
 
 export const metadata = {
-  title: "Đang đăng nhập… | Gia Sư Pro",
+  title: "Đang đăng nhập…",
   description: "Hoàn tất đăng nhập",
 };
 

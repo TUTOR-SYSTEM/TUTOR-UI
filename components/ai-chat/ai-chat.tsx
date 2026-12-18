@@ -72,7 +72,7 @@ export const AiChatPage = () => {
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-64px)] max-w-3xl flex-col">
+    <div className="mx-auto flex h-full min-h-0 max-w-3xl flex-col">
       {/* Header */}
       <div className="flex items-center gap-3 border-b px-6 py-4">
         <div className="flex size-10 items-center justify-center rounded-xl bg-linear-to-br from-[#12b3a0] to-[#0e9f8e]">

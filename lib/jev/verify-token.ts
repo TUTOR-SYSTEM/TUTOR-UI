@@ -1,4 +1,5 @@
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
+import { API_BASE_URL } from "@/lib/config";
 
 /** Người gọi Jev đã được gateway xác thực (id + role từ profile). */
 export type JevCaller = { id: string; role: string };
@@ -13,7 +14,7 @@ export async function authenticateGatewayUser(
   authorization: string | null,
 ): Promise<JevCaller | null> {
   if (!authorization?.startsWith("Bearer ")) return null;
-  const base = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8888").replace(/\/$/, "");
+  const base = API_BASE_URL.replace(/\/$/, "");
   try {
     const res = await fetch(`${base}/users/detail-user`, {
       headers: { Authorization: authorization },

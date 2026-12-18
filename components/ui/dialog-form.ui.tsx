@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { type LucideIcon, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useLocaleStore } from "@/zustand/locale.store";
 import { Button } from "./button.ui";
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const focusablesIn = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => !el.closest("[inert]") && el.getClientRects().length > 0,
+  );
 
 type ButtonVariant =
   "default" | "outline" | "secondary" | "ghost" | "destructive" | "link";
@@ -49,16 +58,48 @@ export const Dialog = ({
   className,
   loading = false,
 }: DialogProps) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!isOpen) {
       return;
     }
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // Đưa focus vào dialog khi mở và trả lại phần tử trước đó khi đóng.
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    if (panel && !panel.contains(document.activeElement)) {
+      const firstField = panel.querySelector<HTMLElement>(
+        'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])',
+      );
+      (firstField ?? panel).focus();
+    }
     return () => {
       document.body.style.overflow = previousOverflow;
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
   }, [isOpen]);
+
+  /** Giữ Tab/Shift+Tab trong dialog. */
+  const trapFocus = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab" || !panelRef.current) return;
+    const items = focusablesIn(panelRef.current);
+    if (items.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 
   if (!isOpen || typeof document === "undefined") {
     return null;
@@ -77,8 +118,11 @@ export const Dialog = ({
       />
 
       <div
+        ref={panelRef}
+        tabIndex={-1}
+        onKeyDown={trapFocus}
         className={cn(
-          "relative z-10 flex max-h-[calc(100vh-2rem)] w-[640px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-xl",
+          "relative z-10 flex max-h-[calc(100dvh-2rem)] outline-none w-[640px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-xl",
           className,
         )}
       >
@@ -121,7 +165,9 @@ export const Header = ({
   icon?: LucideIcon;
   onCancel: () => void;
   loading?: boolean;
-}) => (
+}) => {
+  const closeLabel = useLocaleStore((s) => s.language) === "en" ? "Close" : "Đóng";
+  return (
   <header className="flex h-max shrink-0 items-center gap-3 border-b border-border/70 px-6 py-4">
     {Icon && (
       <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -138,7 +184,7 @@ export const Header = ({
     </div>
     <button
       type="button"
-      aria-label="Đóng"
+      aria-label={closeLabel}
       onClick={onCancel}
       disabled={loading}
       className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
@@ -146,7 +192,8 @@ export const Header = ({
       <X className="size-4" />
     </button>
   </header>
-);
+  );
+};
 
 export const Footer = ({
   cancelText,

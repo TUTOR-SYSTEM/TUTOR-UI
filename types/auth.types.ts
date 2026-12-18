@@ -1,4 +1,4 @@
-export type Role = "admin" | "student" | "parent";
+export type Role = "tutor" | "student" | "parent";
 export type ApiRole = "STUDENT" | "PARENT";
 export type LoginPayload =
   | { email: string; password: string }

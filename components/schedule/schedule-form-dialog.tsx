@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Check, CalendarDays } from "lucide-react";
 import { toast } from "sonner";
@@ -134,8 +134,11 @@ export function ScheduleFormDialog({ open, onClose, session }: ScheduleFormDialo
 
   /* mutations */
   const { create, update } = useSessionActions();
+  // Bận từ lúc lấy số thứ tự buổi (trước khi `create.isPending` bật) để không gửi 2 lần.
+  const [preparing, setPreparing] = useState(false);
 
   const onSubmit = async (values: SessionFormValues) => {
+    if (preparing || create.isPending || update.isPending) return;
     // Local date + time → ISO instants, as the gateway expects `startAt` / `endAt`.
     const startAt = new Date(`${values.date}T${values.startTime}:00`).toISOString();
     const endAt = new Date(`${values.date}T${values.endTime}:00`).toISOString();
@@ -172,11 +175,14 @@ export function ScheduleFormDialog({ open, onClose, session }: ScheduleFormDialo
         endAt,
       };
       let sessionNumber: number;
+      setPreparing(true);
       try {
         sessionNumber = await apiGetNextSessionNumber(values.classId);
       } catch (err) {
         toast.error(getErrorMessage(err, copy.form.toastCreateError));
         return;
+      } finally {
+        setPreparing(false);
       }
       const payload: CreateSessionPayload = {
         classId: values.classId,
@@ -196,7 +202,7 @@ export function ScheduleFormDialog({ open, onClose, session }: ScheduleFormDialo
     }
   };
 
-  const isLoading = create.isPending || update.isPending;
+  const isLoading = preparing || create.isPending || update.isPending;
 
   return (
     <Dialog

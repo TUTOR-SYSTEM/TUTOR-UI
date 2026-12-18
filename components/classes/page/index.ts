@@ -4,7 +4,6 @@ export * from "./class-detail-watch-page";
 export * from "./curriculum-page";
 export * from "./class-materials-page";
 export * from "./session-detail-page";
-export * from "./session-detail-watch-page";
 export * from "./exercise-submit-page";
 export * from "./exercise-grade-page";
 export * from "./session-submissions-page";

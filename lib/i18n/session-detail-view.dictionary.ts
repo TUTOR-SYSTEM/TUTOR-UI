@@ -31,6 +31,8 @@ export type SessionDetailViewDictionary = {
   attendanceTitle: string;
   attendanceChoice: Record<AttendanceChoice, string>;
   attendanceLocked: string;
+  attendanceSaved: string;
+  attendanceFailed: string;
   privateNoteTitle: string;
   privateNoteHint: string;
   noPrivateNote: string;
@@ -108,6 +110,8 @@ export const sessionDetailViewDictionary: Record<Language, SessionDetailViewDict
     attendanceTitle: "Điểm danh buổi học",
     attendanceChoice: { "Có mặt": "Có mặt", Vắng: "Vắng", Trễ: "Trễ" },
     attendanceLocked: "Điểm danh mở khi buổi học đang diễn ra hoặc đã kết thúc",
+    attendanceSaved: "Đã lưu điểm danh",
+    attendanceFailed: "Điểm danh thất bại",
     privateNoteTitle: "Ghi chú riêng về buổi học",
     privateNoteHint: "Chỉ gia sư nhìn thấy mục này",
     noPrivateNote: "Chưa có ghi chú riêng.",
@@ -183,6 +187,8 @@ export const sessionDetailViewDictionary: Record<Language, SessionDetailViewDict
     attendanceTitle: "Attendance",
     attendanceChoice: { "Có mặt": "Present", Vắng: "Absent", Trễ: "Late" },
     attendanceLocked: "Attendance opens once the session is in progress or has ended",
+    attendanceSaved: "Attendance saved",
+    attendanceFailed: "Failed to save attendance",
     privateNoteTitle: "Private session note",
     privateNoteHint: "Only the tutor can see this",
     noPrivateNote: "No private note yet.",

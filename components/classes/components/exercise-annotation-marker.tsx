@@ -2,6 +2,8 @@ import { Check} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { DeleteIcon } from "@/components/ui/delete-icon.ui";
+import { useCommonCopy } from "@/hooks/useCommonCopy.hook";
+import { useLocaleStore } from "@/zustand/locale.store";
 
 export type MarkerType = "wrong" | "correct";
 
@@ -38,6 +40,12 @@ export const AnnotationMarker = ({
   onCommit: () => void;
   onDelete: () => void;
 }) => {
+  const common = useCommonCopy();
+  const en = useLocaleStore((s) => s.language) === "en";
+  const notePlaceholder =
+    annotation.type === "wrong"
+      ? en ? "Describe the mistake…" : "Ghi lỗi sai…"
+      : en ? "Add a note…" : "Ghi chú…";
   const style = MARKER_STYLE[annotation.type];
   return (
     <div
@@ -62,14 +70,14 @@ export const AnnotationMarker = ({
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === "Escape") onCommit();
             }}
-            placeholder={
-              annotation.type === "wrong" ? "Ghi lỗi sai…" : "Ghi chú…"
-            }
+            placeholder={notePlaceholder}
+            aria-label={notePlaceholder}
             className="h-6 w-36 rounded-full border-0 bg-transparent px-2 text-xs text-foreground outline-none"
           />
           <button
             type="button"
             onClick={onCommit}
+            aria-label={common.actions.save}
             className="shrink-0 rounded-full p-1 text-emerald-600 hover:bg-emerald-50"
           >
             <Check className="size-3.5" />
@@ -77,6 +85,7 @@ export const AnnotationMarker = ({
           <button
             type="button"
             onClick={onDelete}
+            aria-label={common.actions.delete}
             className="shrink-0 rounded-full p-1 text-rose-500 hover:bg-rose-50"
           >
             <DeleteIcon />

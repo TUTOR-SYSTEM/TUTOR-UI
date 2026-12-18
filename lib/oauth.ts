@@ -1,5 +1,4 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8888";
+import { API_BASE_URL } from "@/lib/config";
 
 const PENDING_KEY = "oauth:pending";
 /** Khớp TTL state cookie phía gateway (10 phút). */

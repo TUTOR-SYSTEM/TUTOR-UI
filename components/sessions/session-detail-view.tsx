@@ -32,7 +32,7 @@ import {
 import { useUserActions } from "@/lib/services/user.service";
 import { useClassActions } from "@/lib/services/class.service";
 import { useLessonActions } from "@/lib/services/lesson.service";
-import { useAttendanceActions } from "@/lib/services/attendance.service";
+import { ATTENDANCE_QUERY_KEY, useAttendanceActions } from "@/lib/services/attendance.service";
 import { useExerciseActions } from "@/lib/services/exercise.service";
 import { axiosInstance, getErrorMessage } from "@/lib/axios";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
@@ -59,9 +59,12 @@ import {
 } from "./session-shared";
 import { currentLocaleTag } from "@/lib/i18n/locale-tag";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
+import { SUBMISSION_LOOKUP_LIMIT, pickSubmission } from "@/lib/exercises/pick-submission";
 
 type ViewRole = "TUTOR" | "STUDENT" | "PARENT";
 type AttStatus = "Có mặt" | "Vắng" | "Trễ";
+/** Ghi chú điểm danh dùng để đánh dấu "Trễ" (BE chưa có trạng thái riêng). */
+const LATE_NOTE = "Trễ";
 
 const fullName = (u?: {
   firstName?: string | null;
@@ -369,7 +372,7 @@ export const SessionDetailView = ({ sessionId }: { sessionId: string }) => {
   const queryClient = useQueryClient();
   // the view follows the signed-in user's role (admins see the tutor view)
   const view: ViewRole = role === "ADMIN" ? "TUTOR" : role;
-  // attendance has no backend yet → local, unpersisted (keyed by studentId)
+  // lựa chọn điểm danh vừa bấm (hiện ngay trong lúc chờ PUT /attendances), theo studentId
   const [attendanceMap, setAttendanceMap] = useState<Record<string, AttStatus>>(
     {},
   );
@@ -449,26 +452,56 @@ export const SessionDetailView = ({ sessionId }: { sessionId: string }) => {
   const students = roster;
   const childId = searchParams.get("studentId");
   const child = students.find((s) => s.id === childId) ?? students[0];
-  const attOf = (id: string): AttStatus => attendanceMap[id] ?? "Có mặt";
-  const setAtt = (id: string, s: AttStatus) =>
-    setAttendanceMap((prev) => ({ ...prev, [id]: s }));
-
-  /* ── Real attendance for STUDENT/PARENT (GET /attendances/session/:id) ── */
+  /* ── Điểm danh thật (GET /attendances/session/:id) cho mọi vai trò; gia sư ghi qua PUT /attendances ── */
   const currentUserId = useCurrentUserId();
-  const { data: attendanceRaw } = useAttendanceActions({
+  const { list: attendanceQuery, upsert: upsertAttendance } = useAttendanceActions({
     sessionId,
-    listOptions: {
-      enabled: !!sessionId && (view === "STUDENT" || view === "PARENT"),
-    },
-  }).list;
+    listOptions: { enabled: !!sessionId },
+  });
+  const attendanceRaw = attendanceQuery.data;
+  // BE chỉ lưu `present` + `note`, nên "Trễ" được lưu là có mặt kèm ghi chú "Trễ".
+  const attOf = (id: string): AttStatus | null => {
+    if (attendanceMap[id]) return attendanceMap[id];
+    const record = attendanceRaw?.find((r) => r.studentId === id);
+    if (!record?.markedAt) return null;
+    if (!record.present) return "Vắng";
+    return record.note === LATE_NOTE ? "Trễ" : "Có mặt";
+  };
+  const setAtt = (id: string, s: AttStatus) => {
+    const previous = attendanceMap[id];
+    setAttendanceMap((prev) => ({ ...prev, [id]: s }));
+    upsertAttendance.mutate(
+      {
+        sessionId,
+        studentId: id,
+        present: s !== "Vắng",
+        note: s === "Trễ" ? LATE_NOTE : null,
+      },
+      {
+        onSuccess: () => {
+          toast.success(copy.attendanceSaved);
+          queryClient.invalidateQueries({ queryKey: ATTENDANCE_QUERY_KEY });
+        },
+        onError: (err) => {
+          setAttendanceMap((prev) => {
+            const next = { ...prev };
+            if (previous) next[id] = previous;
+            else delete next[id];
+            return next;
+          });
+          toast.error(getErrorMessage(err, copy.attendanceFailed));
+        },
+      },
+    );
+  };
   /* ── Own exercise submission for this session (STUDENT) ── */
   const { data: mySubmissions } = useExerciseActions({
-    list: { sessionId, studentId: currentUserId ?? undefined, limit: 1 },
+    list: { sessionId, studentId: currentUserId ?? undefined, limit: SUBMISSION_LOOKUP_LIMIT },
     listOptions: {
       enabled: !!sessionId && !!currentUserId && view === "STUDENT",
     },
   }).list;
-  const mySubmission = mySubmissions?.[0] ?? null;
+  const mySubmission = pickSubmission(mySubmissions).submitted;
 
   const myAttendance = useMemo(() => {
     if (!attendanceRaw) return null;
@@ -651,7 +684,7 @@ export const SessionDetailView = ({ sessionId }: { sessionId: string }) => {
                             key={s}
                             type="button"
                             onClick={() => setAtt(st.id, s)}
-                            disabled={isCompleted}
+                            disabled={isCompleted || upsertAttendance.isPending}
                             className={cn(
                               "rounded-lg px-4 py-2 text-sm font-medium transition-colors",
                               attOf(st.id) === s

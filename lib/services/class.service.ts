@@ -87,6 +87,8 @@ export function useClassActions(args?: {
       params: { limit: 100, ...args?.list },
       select: (raw) => unwrapApiData<ClassesApiPayload>(raw),
       retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 3,
+      // Chỉ tải list khi caller xin `list`; hook còn được gọi chỉ để lấy mutation.
+      enabled: args?.list !== undefined,
       ...args?.listOptions,
     },
   );
@@ -141,6 +143,8 @@ export function useClassActions(args?: {
     "/classes/generate-code",
     {
       select: (raw) => unwrapApiData<{ code: string }>(raw)?.code ?? "",
+      // Chỉ sinh mã khi caller bật qua `generateCodeOptions` (dialog tạo lớp).
+      enabled: false,
       ...args?.generateCodeOptions,
     },
   );

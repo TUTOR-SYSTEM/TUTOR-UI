@@ -83,6 +83,7 @@ export type ClassFormDictionary = {
       scheduleCountSuffix: (count: number) => string;
       scheduleRequiredError: string;
       scheduleSlotLabel: (n: number) => string;
+      removeSlotLabel: (n: number) => string;
       startTimeLabel: string;
       durationLabel: string;
       slotFormatLabel: string;
@@ -231,6 +232,7 @@ const vi: ClassFormDictionary = {
       scheduleCountSuffix: (count) => `${count} khung giờ / tuần`,
       scheduleRequiredError: "Chọn ít nhất 1 khung giờ",
       scheduleSlotLabel: (n) => `Khung giờ ${n}`,
+      removeSlotLabel: (n) => `Xóa khung giờ ${n}`,
       startTimeLabel: "Giờ bắt đầu",
       durationLabel: "Thời lượng",
       slotFormatLabel: "Hình thức",
@@ -379,6 +381,7 @@ const en: ClassFormDictionary = {
       scheduleCountSuffix: (count) => `${count} slots / week`,
       scheduleRequiredError: "Select at least 1 schedule slot",
       scheduleSlotLabel: (n) => `Slot ${n}`,
+      removeSlotLabel: (n) => `Remove slot ${n}`,
       startTimeLabel: "Start time",
       durationLabel: "Duration",
       slotFormatLabel: "Format",

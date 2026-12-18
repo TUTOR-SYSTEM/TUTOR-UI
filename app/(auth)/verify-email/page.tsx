@@ -4,7 +4,7 @@ import { VerifyEmail } from "@/components/auth/verify-email";
 import { AuthScreen } from "@/components/auth/auth-ui";
 
 export const metadata = {
-  title: "Xác minh email | Gia Sư Pro",
+  title: "Xác minh email",
   description: "Xác minh địa chỉ email của tài khoản",
 };
 

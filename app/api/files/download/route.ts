@@ -1,5 +1,4 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8888";
+import { API_BASE_URL } from "@/lib/config";
 
 /**
  * Proxy tải tệp cùng origin. Gateway `GET /upload/download` trả 302 sang URL presigned của R2
@@ -46,9 +45,22 @@ export async function GET(request: Request) {
   }
 
   const headers = new Headers();
-  for (const name of ["content-type", "content-length", "content-disposition"]) {
+  for (const name of ["content-type", "content-length"]) {
     const value = upstream.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // Tệp do người dùng upload: luôn tải xuống (không render .html/.svg cùng origin với app),
+  // không cho trình duyệt đoán kiểu, và chặn script nếu vẫn bị mở.
+  const upstreamDisposition = upstream.headers.get("content-disposition");
+  const fileName = key.split("/").pop() || "download";
+  headers.set(
+    "content-disposition",
+    upstreamDisposition && /^\s*attachment/i.test(upstreamDisposition)
+      ? upstreamDisposition
+      : `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+  );
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("content-security-policy", "default-src 'none'; sandbox");
+  headers.set("cache-control", "private, no-store");
   return new Response(upstream.body, { status: 200, headers });
 }

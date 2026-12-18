@@ -1,8 +1,8 @@
-# CLAUDE.md — My Finance Tracker (Tutor Pro)
+# CLAUDE.md — Gia Sư Pro (TUTOR-UI)
 
 ## Project Overview
 
-Personal finance + tutoring management web application.
+Tutoring management web app (classes, schedule, exercises, tuition) for tutors, students and parents.
 Frontend: **Next.js 16 (App Router)** + **React 19** + **TypeScript**.
 Backend API: separate repository, default at `http://localhost:8888`.
 
@@ -15,7 +15,7 @@ Backend API: separate repository, default at `http://localhost:8888`.
 | Language          | TypeScript (strict mode)               |
 | Styling           | Tailwind CSS v4                        |
 | Component Library | shadcn/ui (Radix UI)                   |
-| State (client)    | Redux Toolkit + Redux Persist          |
+| State (client)    | Zustand (persist, skipHydration)       |
 | State (server)    | TanStack React Query v5                |
 | HTTP Client       | Axios (with interceptors)              |
 | Forms             | React Hook Form + Zod v4 validation    |
@@ -85,50 +85,45 @@ components/
 │   └── index.ts
 ├── providers/              # Context providers
 │   ├── query.provider.tsx       # TanStack Query
-│   ├── redux.provider.tsx       # Redux store
+│   ├── socket.provider.tsx      # socket.io client (chat)
 │   ├── theme.provider.tsx       # Dark/light theme
 │   ├── auth.provider.tsx        # Auth context
 │   ├── auth-guard.tsx           # Auth guard (redirect unauthenticated)
 │   └── color-theme.provider.tsx # Color theme (oklch presets)
 ├── auth/                   # Auth-related components
-├── accounts/               # Accounts / wallet management
-├── analytics/              # Analytics charts
-├── budgets/                # Budget management
-├── categories/             # Category management
 ├── classes/                # Class management
 ├── discussions/            # Discussion threads
-├── investments/            # Investment tracking
+├── sessions/               # Sessions (buổi học)
 ├── students/               # Student management (add/edit/delete dialogs)
-├── transactions/           # Transaction management
-├── dashboard/              # Dashboard components
 ├── layout/                 # Layout components (sidebar, header)
 └── theme/                  # Theme picker dialog
 hooks/                      # Custom React hooks
 ├── useAuth.hook.ts          # Auth state hook
-├── useCurrentUserId.ts      # Get current user ID from Redux
+├── useCurrentUserId.ts      # Get current user ID from the auth store
 ├── useForgotPassword.hook.ts
 ├── useOtp.hook.ts
 ├── useQuery.hook.ts         # Shared query hook wrapper
 └── use-mobile.ts
 lib/
-├── axios.ts                # Axios instance, interceptors, error handling
-├── api-error.ts            # ApiError class + getErrorMessage()
-├── api-unwrap.ts           # unwrapApiData() helper
-├── auth-refresh.ts         # Token refresh logic
-├── auth-redirect.ts        # Auth redirect helpers
-├── auth-storage.ts         # Token storage helpers
+├── config.ts               # API_BASE_URL (NEXT_PUBLIC_API_URL)
+├── axios/
+│   ├── client.ts           # Axios instance, interceptors, error handling
+│   ├── api-error.ts        # ApiError class + getErrorMessage()
+│   ├── api-unwrap.ts       # unwrapApiData() helper
+│   ├── auth-refresh.ts     # Token refresh request
+│   ├── auth-storage.ts     # Token storage helpers
+│   ├── form-error.ts       # Form error handling
+│   ├── query.ts            # useGet / usePost / usePut / useDelete
+│   └── refresh-access-token.ts # Shared refresh (one per tab, Web Locks across tabs)
 ├── color-themes.ts         # Color theme definitions + CSS var application
-├── form-error.ts           # Form error handling
 ├── oauth.ts                # startGoogleOAuth() / startFacebookOAuth()
-├── query.ts                # Query/mutation hooks (see below)
-├── refresh-access-token.ts # Access token refresh
-├── utils.ts                # cn() and general utilities
-└── store/
-    ├── store.ts            # Redux store config
-    ├── hooks.ts            # Typed Redux hooks (useAppSelector, useAppDispatch)
-    ├── persist-storage.ts  # Redux Persist storage config
-    └── slices/
-        └── auth.slice.ts   # Auth state slice (accessToken, refreshToken, user)
+├── upload-policy.ts        # Upload limits, allowed extensions, pickUploadFiles()
+└── utils.ts                # cn() and general utilities
+zustand/
+├── auth.store.ts           # accessToken (persisted) + user; refresh token is an httpOnly cookie
+├── locale.store.ts         # UI language (vi/en)
+├── mobile-nav.store.ts     # Mobile sidebar drawer
+└── storage.ts / hydrate.ts # persist storage + manual rehydrate
 types/
 ├── index.ts                # Re-exports
 ├── error.types.ts          # ApiError, ApiErrorResponse types
@@ -150,7 +145,7 @@ test/
 - **Feature components**: `{name}.tsx` or `{name}.component.tsx`
 - **Hooks**: `use{Name}.hook.ts` (e.g., `useAuth.hook.ts`)
 - **Types**: `{name}.types.ts`
-- **Redux slices**: `{name}.slice.ts`
+- **Zustand stores**: `zustand/{name}.store.ts`
 
 ### Path Alias
 
@@ -159,7 +154,7 @@ test/
 ### Provider Hierarchy (root layout)
 
 ```
-QueryProvider → ReduxProvider → ThemeProvider → AuthProvider → {children}
+QueryProvider → ThemeProvider → ColorThemeProvider → AuthProvider → SocketProvider → {children}
 ```
 
 `ColorThemeProvider` is applied inside `ThemeProvider` to inject CSS vars per theme.
@@ -173,9 +168,9 @@ QueryProvider → ReduxProvider → ThemeProvider → AuthProvider → {children
 
 ### State Management
 
-- **Client state** (auth, UI): Redux Toolkit with Redux Persist
+- **Client state** (auth, locale, UI): Zustand stores in `zustand/` (persist with `skipHydration`)
 - **Server state**: TanStack React Query (fetching, caching, mutations)
-- Use typed hooks from `@/lib/store/hooks` (`useAppSelector`, `useAppDispatch`)
+- Query keys: put every extra key under its resource prefix (e.g. `[...CLASSES_QUERY_KEY, "students-lite", id]`) so invalidation reaches it
 
 ### API Communication
 
@@ -251,7 +246,7 @@ Quy ước code FE và tích hợp API (FE ↔ BE) sống trong `.claude/rules/*
 - `ui-components.md` — primitives `components/ui/*` (Button, Dialog/ConfirmDialog, DataTable,
   Pagination...), quy tắc không dùng thẻ HTML thô, style/Tailwind.
 - `i18n-copy.md` — UI copy (vi + en) qua dictionary `lib/i18n/*.dictionary.ts` + hook `use{Name}Copy`.
-- `state-and-forms.md` — Redux/Redux Persist, TanStack Query, React Hook Form + Zod v4.
+- `state-and-forms.md` — Zustand, TanStack Query, React Hook Form + Zod v4.
 - `api-integration.md` — hợp đồng gọi API với BE (wrapper `useGet`/`usePost`/`usePut`/`useDelete`,
   bóc response, phân trang, 401/refresh, lỗi, endpoint catalog).
 
@@ -265,16 +260,13 @@ Quy ước code FE và tích hợp API (FE ↔ BE) sống trong `.claude/rules/*
 
 > Note: opencode does not support event hooks (PreToolUse/PostToolUse/Stop). Guard-env is replaced by `permissions.deny` in `opencode.json`. Format via `bun run lint` / `bunx eslint --fix` (manual or pre-commit). Knowledge review is covered by this file.
 
-> Ghi chú: FE là một trong hai repo con của `D:\projects` (hệ giáo dục/gia sư). Tên "My Finance
-> Tracker" ở trên là di sản cũ — domain thực tế là lớp học/gia sư. Xem `../CLAUDE.md` (folder chung).
+> Ghi chú: FE là một trong hai repo con của `D:\projects` (hệ giáo dục/gia sư). Xem `../CLAUDE.md` (folder chung).
 
 ## Key Files to Know
 
-- `lib/axios.ts` — Central HTTP client with auth interceptors
-- `lib/query.ts` — `useGet` / `usePost` / `usePut` / `useDelete` hooks
-- `lib/store/store.ts` — Redux store configuration
-- `lib/store/slices/auth.slice.ts` — Auth state (accessToken, refreshToken, user)
-- `lib/store/hooks.ts` — Typed Redux hooks
+- `lib/axios/client.ts` — Central HTTP client with auth interceptors
+- `lib/axios/query.ts` — `useGet` / `usePost` / `usePut` / `useDelete` hooks
+- `zustand/auth.store.ts` — Auth state (accessToken, user)
 - `lib/color-themes.ts` — Color theme definitions and CSS var injection
 - `lib/oauth.ts` — OAuth redirect helpers
 - `components/providers/` — All context providers

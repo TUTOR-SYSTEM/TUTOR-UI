@@ -11,6 +11,7 @@ import {
 import { io, type Socket } from "socket.io-client";
 import { useAuthStore } from "@/zustand/auth.store";
 import { CHAT_AVAILABLE } from "@/lib/chat/availability";
+import { API_BASE_URL } from "@/lib/config";
 
 type SocketContextType = {
   socket: Socket | null;
@@ -24,19 +25,17 @@ const SocketContext = createContext<SocketContextType>({
   onlineUsers: new Set(),
 });
 
-const SOCKET_URL =
-  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8888";
-
 export function SocketProvider({ children }: { children: ReactNode }) {
   // Socket được tạo lại khi phiên bắt đầu/kết thúc (có/không có token), KHÔNG khi access token
   // đổi do refresh — refresh chỉ cập nhật `socket.auth` cho lần kết nối sau. Tránh disconnect/
   // connect mỗi lần làm mới token.
   const accessToken = useAuthStore((s) => s.accessToken);
   const hasSession = Boolean(accessToken);
+  // `autoConnect: false`: tạo object trong render không mở kết nối; kết nối/ngắt nằm trong effect.
   const socket = useMemo<Socket | null>(() => {
     // Gateway does not proxy the `/chat` namespace yet (see lib/chat/availability.ts).
     if (!CHAT_AVAILABLE || !hasSession) return null;
-    return io(`${SOCKET_URL}/chat`, {
+    return io(`${API_BASE_URL}/chat`, {
       // Hàm auth được gọi mỗi lần kết nối/reconnect, nên luôn lấy token hiện tại (sau refresh).
       auth: (cb) => cb({ token: useAuthStore.getState().accessToken }),
       transports: ["websocket", "polling"],
@@ -53,14 +52,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!socket) return;
 
-    const handleConnect = () => {
-      setIsConnected(true);
-      console.log("[Socket] Connected:", socket.id);
-    };
-    const handleDisconnect = () => {
-      setIsConnected(false);
-      console.log("[Socket] Disconnected");
-    };
+    const handleConnect = () => setIsConnected(true);
+    const handleDisconnect = () => setIsConnected(false);
     const handleUserStatus = (data: { userId: string; status: string }) => {
       setOnlineUsers((prev) => {
         const nextSet = new Set(prev);
@@ -93,8 +86,13 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, [socket]);
 
+  const value = useMemo(
+    () => ({ socket, isConnected, onlineUsers }),
+    [socket, isConnected, onlineUsers],
+  );
+
   return (
-    <SocketContext.Provider value={{ socket, isConnected, onlineUsers }}>
+    <SocketContext.Provider value={value}>
       {children}
     </SocketContext.Provider>
   );

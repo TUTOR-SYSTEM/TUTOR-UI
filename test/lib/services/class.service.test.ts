@@ -29,10 +29,11 @@ describe("class.service", () => {
   });
 
   describe("list query", () => {
-    it("defaults limit to 100 and is always enabled", () => {
+    it("defaults limit to 100 and is disabled unless `list` is passed", () => {
       const list = useClassActions().list as unknown as Captured;
       expect(list.url).toBe("/classes");
-      expect(list.options.enabled).toBeUndefined();
+      expect(list.options.enabled).toBe(false);
+      expect((useClassActions({ list: {} }).list as unknown as Captured).options.enabled).toBe(true);
       expect(list.options.params).toEqual({ limit: 100 });
       expect(list.queryKey).toEqual([...CLASSES_QUERY_KEY, undefined]);
     });
@@ -131,6 +132,7 @@ describe("class.service", () => {
     it("unwraps the code string and falls back to empty string", () => {
       const generate = useClassActions().generateCode as unknown as Captured;
       expect(generate.url).toBe("/classes/generate-code");
+      expect(generate.options.enabled).toBe(false);
       expect(generate.options.select({ data: { code: "CL-01" } })).toBe("CL-01");
       expect(generate.options.select({ data: null })).toBe("");
     });

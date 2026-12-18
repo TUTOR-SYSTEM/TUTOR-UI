@@ -117,7 +117,7 @@ export function TutorsPage() {
   };
   if (search.trim()) params.search = search.trim();
 
-  const { data, isPending, isError, error, refetch } = useAdminTutors(
+  const { data, isPending, isError, error } = useAdminTutors(
     params,
     role === "ADMIN",
   );
@@ -234,7 +234,7 @@ export function TutorsPage() {
         onClose={() => setIsAddOpen(false)}
         onCreated={() => {
           setPage(1);
-          void refetch();
+          void queryClient.invalidateQueries({ queryKey: TUTORS_QUERY_KEY });
         }}
       />
 

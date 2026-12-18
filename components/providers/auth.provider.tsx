@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
 
 import type { ApiUser } from "@/types";
 import { ApiError } from "@/types";
 import { apiGet } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
+import { AUTH_STORE_KEY, getAccessToken } from "@/lib/axios/auth-storage";
 import { useAuthStore } from "@/zustand/auth.store";
 import { useGlobalStore } from "@/zustand/global.store";
 import { useLocaleStore } from "@/zustand/locale.store";
@@ -72,22 +72,24 @@ export const useAuth = () => {
  * session hiện tại trong nền.
  */
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const router = useRouter();
-  const pathname = usePathname();
 
   useHydrateOnMount(useAuthStore);
   useHydrateOnMount(useLocaleStore);
   useHydrateOnMount(useGlobalStore);
   const hasHydrated = useHasHydrated(useAuthStore);
 
-  const accessToken = useAuthStore((s) => s.accessToken);
   const setUser = useAuthStore((s) => s.setUser);
   const setSessionChecked = useAuthStore((s) => s.setSessionChecked);
   const setMustChangePasswordRequired = useAuthStore((s) => s.setMustChangePasswordRequired);
   const clearAuth = useAuthStore((s) => s.clearAuth);
+  // Chỉ kiểm tra phiên khi có token mà chưa có profile và chưa kiểm tra (mở app, login, OAuth).
+  // Không phụ thuộc chuỗi token: interceptor refresh token không làm kiểm tra lại phiên.
+  const needsSessionCheck = useAuthStore(
+    (s) => Boolean(s.accessToken) && s.user === null && !s.sessionChecked,
+  );
 
   useEffect(() => {
-    if (!hasHydrated || !accessToken) {
+    if (!hasHydrated || !needsSessionCheck) {
       return;
     }
 
@@ -97,7 +99,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // phiên thật sự hết hạn; lỗi khác (mạng, 5xx, refresh tạm thời lỗi) KHÔNG xóa token —
     // người dùng không bị đăng xuất vì một lần lỗi mạng.
     const verifySession = async () => {
-      setSessionChecked(false);
       try {
         const raw = await apiGet<unknown>("/users/detail-user");
         const user = unwrapApiData<ApiUser>(raw);
@@ -126,15 +127,30 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       cancelled = true;
     };
-  }, [hasHydrated, accessToken, setUser, setSessionChecked, setMustChangePasswordRequired, clearAuth]);
+  }, [hasHydrated, needsSessionCheck, setUser, setSessionChecked, setMustChangePasswordRequired, clearAuth]);
 
-  const { isAuthenticated } = useAuth();
-
+  // Đồng bộ token giữa các tab: tab khác refresh thì dùng token mới, tab khác đăng xuất thì
+  // đăng xuất theo.
   useEffect(() => {
-    if (pathname === "/login" && isAuthenticated) {
-      router.replace("/");
-    }
-  }, [isAuthenticated, pathname, router]);
+    if (!hasHydrated) return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== AUTH_STORE_KEY) return;
+      const next = getAccessToken();
+      const { accessToken: current, patchAccessToken } = useAuthStore.getState();
+      if (next === current) return;
+      if (next) patchAccessToken(next);
+      else clearAuth();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [hasHydrated, clearAuth]);
 
+  // `<html lang>` theo ngôn ngữ đang chọn (trình đọc màn hình, dịch tự động, gạch nối).
+  const language = useLocaleStore((s) => s.language);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  // Chuyển hướng khi đã đăng nhập nằm ở layout `(auth)`.
   return <>{children}</>;
 };

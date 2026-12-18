@@ -41,6 +41,7 @@ import { currentPersonName } from "@/lib/format/person-name";
 import { useSessionStatusMeta } from "@/hooks/useSessionStatusMeta.hook";
 import { useSessionGradingCopy } from "@/hooks/useSessionGradingCopy.hook";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle.hook";
+import { CLASSES_QUERY_KEY } from "@/lib/services/class.service";
 
 /* ─── Types ─── */
 
@@ -109,7 +110,7 @@ export const SessionSubmissionsPage = ({
   );
 
   const { data: studentsRaw, isLoading: studentsLoading } = useGet(
-    ["class-students", classId],
+    [...CLASSES_QUERY_KEY, "students-lite", classId],
     `/classes/${classId}/students`,
     { enabled: !!classId },
   );

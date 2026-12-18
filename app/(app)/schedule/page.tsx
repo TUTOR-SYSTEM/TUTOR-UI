@@ -233,10 +233,26 @@ function SessionPopover({
   const dayLabel = new Intl.DateTimeFormat(currentLocaleTag(), {
     weekday: "long",
   }).format(startDate);
+  const common = useCommonCopy();
+  // Mở bằng rê chuột (desktop), bấm/chạm hoặc Enter/Space (cảm ứng, bàn phím).
+  const [open, setOpen] = useState(false);
 
   return (
-    <HoverCard.Root openDelay={200} closeDelay={100}>
-      <HoverCard.Trigger asChild>
+    <HoverCard.Root open={open} onOpenChange={setOpen} openDelay={200} closeDelay={100}>
+      <HoverCard.Trigger
+        asChild
+        tabIndex={0}
+        role="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((v) => !v);
+          }
+        }}
+      >
         {children}
       </HoverCard.Trigger>
       <HoverCard.Portal>
@@ -373,6 +389,7 @@ function SessionPopover({
                   variant="ghost"
                   size="icon-xs"
                   onClick={(e) => { e.stopPropagation(); onEdit(s); }}
+                  aria-label={common.actions.edit}
                   className="text-muted-foreground hover:text-foreground"
                 >
                   <Pencil className="size-3" />
@@ -384,6 +401,7 @@ function SessionPopover({
                   variant="ghost"
                   size="icon-xs"
                   onClick={(e) => { e.stopPropagation(); onDelete(s); }}
+                  aria-label={common.actions.delete}
                   className="text-muted-foreground hover:text-destructive"
                 >
                   <DeleteIcon className="size-5" />
@@ -448,64 +466,48 @@ export default function SchedulePage() {
 
   const rows = useMemo(() => calendarRows(viewYear, viewMonth), [viewYear, viewMonth]);
 
-  /* ── Week data ── */
   const weekDays = useMemo(() => getWeekDays(weekStart), [weekStart]);
 
+  // Nhóm mọi buổi theo ngày một lần (đã sắp theo giờ), tuần/ngày chỉ tra cứu thay vì lọc lại.
+  const sessionsByDay = useMemo(() => {
+    const map = new Map<string, CalendarSessionItem[]>();
+    for (const s of allSessions) {
+      const start = parseSessionDate(s.startAt);
+      const key = `${start.year}-${start.month}-${start.day}`;
+      const list = map.get(key) ?? [];
+      list.push({
+        time: formatTimeFromISO(s.startAt),
+        endTime: formatTimeFromISO(s.endAt),
+        classCode: s.class?.name ?? copy.unknownClass,
+        session: s,
+      });
+      map.set(key, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => a.time.localeCompare(b.time));
+    return map;
+  }, [allSessions, copy.unknownClass]);
+
+  const sessionsOn = useCallback(
+    (day: Date): CalendarSessionItem[] => {
+      const list = sessionsByDay.get(`${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`) ?? [];
+      const q = search.trim().toLowerCase();
+      if (!q) return list;
+      return list.filter((item) => (item.session.class?.name ?? "").toLowerCase().includes(q));
+    },
+    [sessionsByDay, search],
+  );
+
+  /* ── Week data ── */
   const weekSessions = useMemo(() => {
     const map: Record<string, CalendarSessionItem[]> = {};
     for (const day of weekDays) {
-      const key = `${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`;
-      const daySessions = allSessions.filter((s) => {
-        const start = parseSessionDate(s.startAt);
-        return start.year === day.getFullYear() && start.month === day.getMonth() + 1 && start.day === day.getDate();
-      });
-      if (!search.trim()) {
-        map[key] = daySessions.map((s) => ({
-          time: formatTimeFromISO(s.startAt),
-          endTime: formatTimeFromISO(s.endAt),
-          classCode: s.class?.name ?? copy.unknownClass,
-          session: s,
-        }));
-      } else {
-        const q = search.trim().toLowerCase();
-        map[key] = daySessions
-          .filter((s) => (s.class?.name ?? "").toLowerCase().includes(q))
-          .map((s) => ({
-            time: formatTimeFromISO(s.startAt),
-            endTime: formatTimeFromISO(s.endAt),
-            classCode: s.class?.name ?? copy.unknownClass,
-            session: s,
-          }));
-      }
-      map[key]?.sort((a, b) => a.time.localeCompare(b.time));
+      map[`${day.getFullYear()}-${day.getMonth() + 1}-${day.getDate()}`] = sessionsOn(day);
     }
     return map;
-  }, [weekDays, allSessions, search, copy.unknownClass]);
+  }, [weekDays, sessionsOn]);
 
   /* ── Day data ── */
-  const daySessions = useMemo(() => {
-    const daySessionList = allSessions.filter((s) => {
-      const start = parseSessionDate(s.startAt);
-      return start.year === selectedDay.getFullYear() && start.month === selectedDay.getMonth() + 1 && start.day === selectedDay.getDate();
-    });
-    if (!search.trim()) {
-      return daySessionList.map((s) => ({
-        time: formatTimeFromISO(s.startAt),
-        endTime: formatTimeFromISO(s.endAt),
-        classCode: s.class?.name ?? copy.unknownClass,
-        session: s,
-      }));
-    }
-    const q = search.trim().toLowerCase();
-    return daySessionList
-      .filter((s) => (s.class?.name ?? "").toLowerCase().includes(q))
-      .map((s) => ({
-        time: formatTimeFromISO(s.startAt),
-        endTime: formatTimeFromISO(s.endAt),
-        classCode: s.class?.name ?? copy.unknownClass,
-        session: s,
-      }));
-  }, [selectedDay, allSessions, search, copy.unknownClass]);
+  const daySessions = useMemo(() => sessionsOn(selectedDay), [selectedDay, sessionsOn]);
 
   /* ── Navigation ── */
   const prevMonth = () => {
@@ -648,7 +650,7 @@ export default function SchedulePage() {
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-3">
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="icon-sm" onClick={viewMode === "month" ? prevMonth : viewMode === "week" ? prevWeek : prevDay} className="size-8! rounded-lg">
+            <Button type="button" variant="outline" size="icon-sm" onClick={viewMode === "month" ? prevMonth : viewMode === "week" ? prevWeek : prevDay} aria-label={common.pagination.previous} className="size-8! rounded-lg">
               <ChevronLeft className="size-4" />
             </Button>
             <span className="min-w-[200px] text-center text-base font-bold text-foreground">
@@ -656,7 +658,7 @@ export default function SchedulePage() {
               {viewMode === "week" && formatWeekRange(weekStart)}
               {viewMode === "day" && formatDayLabel(selectedDay)}
             </span>
-            <Button type="button" variant="outline" size="icon-sm" onClick={viewMode === "month" ? nextMonth : viewMode === "week" ? nextWeek : nextDay} className="size-8! rounded-lg">
+            <Button type="button" variant="outline" size="icon-sm" onClick={viewMode === "month" ? nextMonth : viewMode === "week" ? nextWeek : nextDay} aria-label={common.pagination.next} className="size-8! rounded-lg">
               <ChevronRight className="size-4" />
             </Button>
             <Button type="button" variant="default" size="sm" onClick={goToday} className="rounded-lg px-3.5 py-1.5 text-sm font-semibold">

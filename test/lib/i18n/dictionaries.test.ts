@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { accountsDictionary } from "@/lib/i18n/accounts.dictionary";
 import { apiGapsDictionary } from "@/lib/i18n/api-gaps.dictionary";
 import { appShellDictionary } from "@/lib/i18n/app-shell.dictionary";
 import { authDictionary } from "@/lib/i18n/auth.dictionary";
@@ -14,10 +13,8 @@ import { flowRequestDictionary } from "@/lib/i18n/flow-request.dictionary";
 import { scheduleDictionary } from "@/lib/i18n/schedule.dictionary";
 import { studentSessionsDictionary } from "@/lib/i18n/student-sessions.dictionary";
 import { studentsDictionary } from "@/lib/i18n/students.dictionary";
-import { transactionsDictionary } from "@/lib/i18n/transactions.dictionary";
 
 const ALL_DICTIONARIES: Record<string, Record<string, unknown>> = {
-  accounts: accountsDictionary,
   allClasses: allClassesDictionary,
   apiGaps: apiGapsDictionary,
   appShell: appShellDictionary,
@@ -31,7 +28,6 @@ const ALL_DICTIONARIES: Record<string, Record<string, unknown>> = {
   schedule: scheduleDictionary,
   studentSessions: studentSessionsDictionary,
   students: studentsDictionary,
-  transactions: transactionsDictionary,
 };
 
 /**

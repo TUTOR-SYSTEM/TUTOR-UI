@@ -6,6 +6,7 @@ import {
   type RefreshOutcome,
 } from "@/lib/axios/refresh-access-token";
 import { getAccessToken } from "@/lib/axios/auth-storage";
+import { API_BASE_URL } from "@/lib/config";
 import { useAuthStore } from "@/zustand/auth.store";
 import { useLocaleStore } from "@/zustand/locale.store";
 
@@ -104,8 +105,7 @@ export const redirectToLogin = (): void => {
   window.location.assign("/login");
 };
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8888";
+export { API_BASE_URL };
 
 /** `withCredentials`: refresh token là cookie httpOnly của gateway (`/auth/refresh`, `/auth/logout`). */
 export const axiosInstance = axios.create({

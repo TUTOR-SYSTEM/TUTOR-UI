@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { MAX_FILES_PER_UPLOAD, canUploadFiles, pickUploadFiles } from "@/lib/upload-policy";
+vi.mock("sonner", () => ({ toast: { warning: vi.fn() } }));
+
+import {
+  MAX_FILES_PER_UPLOAD,
+  MAX_UPLOAD_BYTES,
+  canUploadFiles,
+  pickUploadFiles,
+} from "@/lib/upload-policy";
 
 describe("canUploadFiles", () => {
   it("allows only ADMIN and TUTOR", () => {
@@ -19,6 +26,15 @@ describe("pickUploadFiles", () => {
     expect(MAX_FILES_PER_UPLOAD).toBe(5);
     expect(picked).toHaveLength(5);
     expect(picked[0].name).toBe("f0.txt");
+  });
+
+  it("drops disallowed types and oversized files", () => {
+    const ok = new File(["x"], "bai-tap.pdf");
+    const svg = new File(["<svg/>"], "anh.svg");
+    const html = new File(["<p>"], "trang.html");
+    const big = new File(["x"], "video.mp4");
+    Object.defineProperty(big, "size", { value: MAX_UPLOAD_BYTES + 1 });
+    expect(pickUploadFiles([ok, svg, html, big]).map((f) => f.name)).toEqual(["bai-tap.pdf"]);
   });
 
   it("returns an empty list for missing input", () => {

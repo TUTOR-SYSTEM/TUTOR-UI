@@ -34,7 +34,7 @@ export type AuthDictionary = {
   login: {
     heading: string;
     subtitle: string;
-    roleAdmin: string;
+    roleTutor: string;
     roleStudent: string;
     roleParent: string;
     emailLabel: string;
@@ -182,7 +182,7 @@ const vi: AuthDictionary = {
   login: {
     heading: "Đăng nhập",
     subtitle: "Chào mừng trở lại! Chọn vai trò và đăng nhập.",
-    roleAdmin: "Gia sư",
+    roleTutor: "Gia sư",
     roleStudent: "Học sinh",
     roleParent: "Phụ huynh",
     emailLabel: "Email hoặc số điện thoại",
@@ -334,7 +334,7 @@ const en: AuthDictionary = {
   login: {
     heading: "Sign in",
     subtitle: "Welcome back! Choose your role and sign in.",
-    roleAdmin: "Tutor",
+    roleTutor: "Tutor",
     roleStudent: "Student",
     roleParent: "Parent",
     emailLabel: "Email or phone number",

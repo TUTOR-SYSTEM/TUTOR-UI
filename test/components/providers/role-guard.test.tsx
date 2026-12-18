@@ -63,13 +63,13 @@ describe("RouteAccessGuard", () => {
 
   it("applies the ROUTE_ACCESS rule for the current pathname", () => {
     setRole("PARENT");
-    nav.pathname = "/users/42";
+    nav.pathname = "/tutors/42";
     render(
       <RouteAccessGuard>
-        <p>user management</p>
+        <p>tutor management</p>
       </RouteAccessGuard>,
     );
-    expect(screen.queryByText("user management")).not.toBeInTheDocument();
+    expect(screen.queryByText("tutor management")).not.toBeInTheDocument();
     expect(router.replace).toHaveBeenCalledWith("/");
   });
 

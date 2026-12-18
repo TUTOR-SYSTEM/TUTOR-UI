@@ -19,6 +19,11 @@ export type JevGuardResult =
 export async function guardJevRequest(
   request: Request,
 ): Promise<JevGuardResult> {
+  // Công cụ cho trợ lý code, UI không gọi tới: tắt trên production trừ khi bật rõ ràng.
+  if (process.env.NODE_ENV === "production" && process.env.JEV_ENABLED !== "1") {
+    return { ok: false, response: new Response(null, { status: 404 }) };
+  }
+
   const caller = await authenticateGatewayUser(
     request.headers.get("authorization"),
   );

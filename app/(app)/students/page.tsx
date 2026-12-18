@@ -449,7 +449,7 @@ export default function StudentsPage() {
               </TableRow>
             ))}
 
-            {!isPending && students.length === 0 && (
+            {!isPending && !isError && students.length === 0 && (
               <TableRow>
                 <TableCell
                   colSpan={columnCount}
