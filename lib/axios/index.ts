@@ -16,6 +16,6 @@ export {
 } from "./refresh-access-token";
 export type { RefreshOutcome } from "./refresh-access-token";
 
-export { getAccessToken, clearLegacyAuthTokens } from "./auth-storage";
+export { clearLegacyAuthTokens } from "./auth-storage";
 
 export { getErrorMessage, getValidationMessages } from "./api-error";

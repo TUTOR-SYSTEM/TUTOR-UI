@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import type { ApiUser } from "@/types";
 import { ApiError } from "@/types";
 import { apiGet } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
-import { AUTH_STORE_KEY, getAccessToken } from "@/lib/axios/auth-storage";
+import { clearLegacyAuthTokens } from "@/lib/axios/auth-storage";
+import { performRefresh } from "@/lib/axios/refresh-access-token";
 import { useAuthStore } from "@/zustand/auth.store";
 import { useGlobalStore } from "@/zustand/global.store";
 import { useLocaleStore } from "@/zustand/locale.store";
@@ -45,6 +46,7 @@ export const useAuth = () => {
   const sessionChecked = useAuthStore((s) => s.sessionChecked);
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const startSession = useAuthStore((s) => s.startSession);
+  const sessionRestoring = useAuthStore((s) => s.sessionRestoring);
   const hasHydrated = useHasHydrated(useAuthStore);
 
   const clearSession = useCallback(() => clearAuth(), [clearAuth]);
@@ -53,7 +55,7 @@ export const useAuth = () => {
     accessToken,
     user,
     /** Đã xử lý xong bước kiểm tra token (hoặc không có token để kiểm tra). */
-    isAuthReady: hasHydrated && (!accessToken || sessionChecked),
+    isAuthReady: hasHydrated && !sessionRestoring && (!accessToken || sessionChecked),
     /**
      * Có access token VÀ server đã trả profile. Chưa có profile (vừa login, đang tải, hoặc lỗi
      * tạm thời) thì chưa coi là đã đăng nhập.
@@ -129,21 +131,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, [hasHydrated, needsSessionCheck, setUser, setSessionChecked, setMustChangePasswordRequired, clearAuth]);
 
-  // Đồng bộ token giữa các tab: tab khác refresh thì dùng token mới, tab khác đăng xuất thì
-  // đăng xuất theo.
+  // Khôi phục phiên khi mở trang: access token không còn lưu localStorage (S4), nên đổi refresh
+  // cookie httpOnly lấy access token mới. Có token trong bộ nhớ (hiếm) thì bỏ qua bước này. Xong
+  // thì bỏ cờ sessionRestoring để guard quyết định (vào app, hoặc về /login nếu không có phiên).
+  // Mỗi tab tự refresh; đăng xuất ở một tab thu hồi refresh cookie nên các tab khác cũng bị đăng xuất
+  // ở lần gọi API kế tiếp.
+  const setSessionRestoring = useAuthStore((s) => s.setSessionRestoring);
+  const restoreStarted = useRef(false);
   useEffect(() => {
-    if (!hasHydrated) return;
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== AUTH_STORE_KEY) return;
-      const next = getAccessToken();
-      const { accessToken: current, patchAccessToken } = useAuthStore.getState();
-      if (next === current) return;
-      if (next) patchAccessToken(next);
-      else clearAuth();
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [hasHydrated, clearAuth]);
+    if (!hasHydrated || restoreStarted.current) return;
+    restoreStarted.current = true;
+    clearLegacyAuthTokens();
+    if (useAuthStore.getState().accessToken) {
+      setSessionRestoring(false);
+      return;
+    }
+    void performRefresh().finally(() => setSessionRestoring(false));
+  }, [hasHydrated, setSessionRestoring]);
 
   // `<html lang>` theo ngôn ngữ đang chọn (trình đọc màn hình, dịch tự động, gạch nối).
   const language = useLocaleStore((s) => s.language);

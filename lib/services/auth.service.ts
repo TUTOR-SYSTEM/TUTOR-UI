@@ -11,6 +11,8 @@ import type {
   ResetPasswordResponse,
   VerifyEmailPayload,
   VerifyEmailResponse,
+  SetupParentPasswordPayload,
+  SetupParentPasswordResponse,
   LogoutResponse,
 } from "@/types/auth.types";
 
@@ -33,6 +35,10 @@ export function useAuthActions() {
   const verifyEmail = usePost<VerifyEmailResponse, VerifyEmailPayload>(
     "/auth/verify-email",
   );
+  const setupParentPassword = usePost<
+    SetupParentPasswordResponse,
+    SetupParentPasswordPayload
+  >("/auth/setup-parent-password");
 
   /** Thu hồi session phía server (gateway xóa refresh cookie). Gọi trước khi xóa state local. */
   const logout = usePost<LogoutResponse, void>("/auth/logout");
@@ -43,6 +49,7 @@ export function useAuthActions() {
     forgotPassword,
     resetPassword,
     verifyEmail,
+    setupParentPassword,
     logout,
   };
 }

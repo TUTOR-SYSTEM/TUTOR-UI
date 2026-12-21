@@ -8,9 +8,23 @@ import { usePost } from "@/lib/axios/query";
 import { useAuthActions } from "@/lib/services/auth.service";
 
 describe("auth.service", () => {
-  it("exposes login, register, forgotPassword, resetPassword, verifyEmail and logout mutations", () => {
+  it("exposes login, register, forgotPassword, resetPassword, verifyEmail, setupParentPassword and logout mutations", () => {
     const actions = useAuthActions();
-    expect(Object.keys(actions).sort()).toEqual(["forgotPassword", "login", "logout", "register", "resetPassword", "verifyEmail"]);
+    expect(Object.keys(actions).sort()).toEqual([
+      "forgotPassword",
+      "login",
+      "logout",
+      "register",
+      "resetPassword",
+      "setupParentPassword",
+      "verifyEmail",
+    ]);
+  });
+
+  it("posts the parent setup link to /auth/setup-parent-password", () => {
+    useAuthActions();
+    const urls = vi.mocked(usePost).mock.calls.map((c) => c[0]);
+    expect(urls).toContain("/auth/setup-parent-password");
   });
 
   it("registers against /auth/register, forgot against /auth/forgot-password, reset against /auth/reset-password", () => {

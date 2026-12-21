@@ -10,8 +10,10 @@ import { DEVTOOLS_CONNECTION_NAME } from "./devtools";
 import { safeStorage } from "./storage";
 
 /**
- * Chỉ access token nằm phía client. Refresh token là cookie httpOnly do gateway set
- * (`path=/auth`), JS không đọc được — xem `lib/axios/auth-refresh.ts`.
+ * Access token chỉ nằm trong bộ nhớ (S4): không ghi vào localStorage, nên script chạy cùng origin
+ * (XSS) không đọc được token sau khi tab đóng hoặc trang tải lại. Refresh token là cookie httpOnly
+ * do gateway set (`path=/auth`) — `lib/axios/auth-refresh.ts`. Mở lại trang thì `AuthProvider`
+ * đổi cookie đó lấy access token mới.
  */
 export type AuthState = {
   accessToken: string | null;
@@ -20,6 +22,8 @@ export type AuthState = {
   sessionChecked: boolean;
   /** Server từ chối profile vì phải đổi mật khẩu lần đầu (403 MUST_CHANGE_PASSWORD). Không persist. */
   mustChangePasswordRequired: boolean;
+  /** Đang thử khôi phục phiên bằng refresh cookie lúc mở trang. Không persist. */
+  sessionRestoring: boolean;
 };
 
 export type AuthActions = {
@@ -31,6 +35,7 @@ export type AuthActions = {
   setUser: (user: ApiUser) => void;
   setSessionChecked: (checked: boolean) => void;
   setMustChangePasswordRequired: (required: boolean) => void;
+  setSessionRestoring: (restoring: boolean) => void;
   clearAuth: () => void;
 };
 
@@ -39,6 +44,7 @@ const initialState: AuthState = {
   user: null,
   sessionChecked: false,
   mustChangePasswordRequired: false,
+  sessionRestoring: true,
 };
 
 export const useAuthStore = create<AuthState & AuthActions>()(
@@ -68,17 +74,25 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         setMustChangePasswordRequired: (mustChangePasswordRequired) =>
           set({ mustChangePasswordRequired }, false, "auth/setMustChangePasswordRequired"),
 
+        setSessionRestoring: (sessionRestoring) =>
+          set({ sessionRestoring }, false, "auth/setSessionRestoring"),
+
         clearAuth: () => {
-          // Xóa key localStorage của thiết kế cũ (refresh token / bản sao access token).
+          // Xóa token còn sót trong localStorage (bản persist cũ có access token).
           clearLegacyAuthTokens();
-          set({ ...initialState, sessionChecked: true }, false, "auth/clearAuth");
+          set(
+            { ...initialState, sessionChecked: true, sessionRestoring: false },
+            false,
+            "auth/clearAuth",
+          );
         },
       }),
       {
         name: AUTH_STORE_KEY,
         storage: createJSONStorage(() => safeStorage),
-        // Một nơi duy nhất cho access token. User/sessionChecked tính lại lúc runtime.
-        partialize: (state) => ({ accessToken: state.accessToken }),
+        // Không persist gì: access token chỉ trong bộ nhớ (S4). Bản persist cũ (có token) bị bỏ qua.
+        partialize: () => ({}),
+        merge: (_persisted, current) => current,
         // Tự rehydrate trong effect (xem `zustand/hydrate.ts`) để tránh
         // SSR/CSR mismatch — server không có `localStorage`.
         skipHydration: true,

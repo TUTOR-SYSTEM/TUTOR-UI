@@ -55,3 +55,7 @@ export type ResetPasswordResponse = { ok: boolean };
 
 export type VerifyEmailPayload = { jti: string };
 export type VerifyEmailResponse = { ok: boolean };
+
+/** Parent's first password, chosen through the one-time link in the setup mail. */
+export type SetupParentPasswordPayload = { token: string; password: string };
+export type SetupParentPasswordResponse = { ok: boolean };

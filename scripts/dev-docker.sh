@@ -39,7 +39,8 @@ check_prereqs() {
   if ! docker buildx version >/dev/null 2>&1; then
     die "Thiếu plugin docker buildx (Dockerfile cần BuildKit). Cài bằng: sudo pacman -S docker-buildx (Arch) hoặc sudo apt install docker-buildx-plugin (Debian/Ubuntu)."
   fi
-  [[ -f docker.env ]] || die "Thiếu file docker.env ở thư mục gốc của ui."
+  [[ -f docker.env ]] || die "Thiếu file docker.env ở thư mục gốc của ui (cp docker.env.example docker.env)."
+  command -v node >/dev/null 2>&1 && { node scripts/check-env.mjs docker.env || die "docker.env không hợp lệ."; }
 }
 
 case "${1:-up}" in

@@ -5,7 +5,6 @@ import {
   refreshAccessTokenViaStore,
   type RefreshOutcome,
 } from "@/lib/axios/refresh-access-token";
-import { getAccessToken } from "@/lib/axios/auth-storage";
 import { API_BASE_URL } from "@/lib/config";
 import { useAuthStore } from "@/zustand/auth.store";
 import { useLocaleStore } from "@/zustand/locale.store";
@@ -127,7 +126,7 @@ axiosInstance.interceptors.request.use((config) => {
     return config;
   }
 
-  const token = useAuthStore.getState().accessToken || getAccessToken();
+  const token = useAuthStore.getState().accessToken;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

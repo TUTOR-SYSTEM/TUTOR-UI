@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "start:dev": "next dev",
+    "env:check": "node scripts/check-env.mjs docker.env",
+    "compose:up": "node scripts/check-env.mjs docker.env && docker compose up -d --build ui",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
