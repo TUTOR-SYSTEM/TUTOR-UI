@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo review mã nguồn TUTOR-UI</title>
+<style>
+  :root { --bg:#fff; --fg:#1c2422; --muted:#5d6b67; --line:#dfe7e5; --code:#f3f6f5; --high:#b42318; --low:#8a5a00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111715; --fg:#e6edeb; --muted:#9aaba6; --line:#2a3633; --code:#1a2321; --high:#ff8a80; --low:#f0c060; }
+  }
+  body { margin:0 auto; max-width:860px; padding:32px 20px; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui, sans-serif; }
+  h1 { font-size:1.6rem; margin-bottom:4px; }
+  h2 { font-size:1.2rem; margin-top:36px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h3 { font-size:1rem; margin-bottom:4px; }
+  .muted { color:var(--muted); }
+  code, pre { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.875em; background:var(--code); border-radius:4px; }
+  code { padding:1px 4px; overflow-wrap:anywhere; }
+  pre { padding:12px; overflow-x:auto; }
+  .tag { font-size:.75rem; font-weight:700; border:1px solid currentColor; border-radius:999px; padding:1px 8px; margin-right:6px; }
+  .high { color:var(--high); } .low { color:var(--low); }
+  table { border-collapse:collapse; width:100%; }
+  th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+
+<h1>Báo cáo review mã nguồn TUTOR-UI</h1>
+<p class="muted">Ngày 22/12/2026 · nhánh <code>develop</code> tại commit <code>a7e91d6</code></p>
+
+<h2>Kết quả kiểm tra tự động</h2>
+<table>
+  <tr><th>Lệnh</th><th>Kết quả</th></tr>
+  <tr><td><code>bun run typecheck</code></td><td>Không lỗi</td></tr>
+  <tr><td><code>bun run lint</code></td><td>0 lỗi, 48 cảnh báo</td></tr>
+  <tr><td><code>bun run test</code></td><td>370 pass, 1 todo (57 file pass, 1 file skip)</td></tr>
+</table>
+
+<h2>Phạm vi và giới hạn</h2>
+<ul>
+  <li>Đọc kỹ phần auth, lớp API, service, API route và các trang lớn; <strong>không</strong> đọc hết toàn bộ file.</li>
+  <li>Các lỗi dưới đây suy ra từ việc đọc code, <strong>chưa tái hiện</strong> trên trình duyệt với BE thật.</li>
+  <li>Báo cáo không kèm thay đổi code.</li>
+</ul>
+
+<h2>Lỗi chính</h2>
+
+<h3><span class="tag high">Cao</span>1. Bảng điểm không có cột buổi học</h3>
+<p><code>components/grades/grades-page.tsx:215</code></p>
+<pre>const list = Array.isArray(d) ? d : (d.data ?? []);</pre>
+<p><code>/sessions</code> trả <code>{ sessions, pagination }</code> (type <code>StudentSessionsResponse</code>), nên <code>d.data</code> là <code>undefined</code>. Danh sách buổi luôn rỗng, kéo theo điểm trung bình và thống kê trống.</p>
+<p><strong>Đề xuất:</strong> đọc <code>d.sessions</code>, lấy đủ mọi trang bằng <code>useGetAll</code> hoặc <code>useAllSessions</code> có lọc theo lớp, thêm test.</p>
+
+<h3><span class="tag high">Cao</span>2. Điểm danh nhanh nhiều học sinh bị sai trạng thái</h3>
+<p><code>components/classes/page/session-detail-page.tsx:534</code></p>
+<p>Mọi lần lưu dùng chung <code>upsertAttendance.mutate</code>. TanStack Query v5 chỉ chạy callback truyền vào <code>mutate</code> của lần gọi cuối. Nếu lần lưu trước thất bại, checkbox không được hoàn lại và gia sư tưởng đã lưu.</p>
+<p><strong>Đề xuất:</strong> dùng <code>mutateAsync</code> với <code>try/catch</code> cho từng lần gọi, theo dõi trạng thái đang lưu theo từng <code>studentId</code>.</p>
+
+<h3><span class="tag high">Cao</span>3. Có thể mất file của buổi học khi thao tác liên tiếp</h3>
+<p><code>components/classes/page/session-detail-page.tsx:344</code></p>
+<p><code>invalidateSession()</code> không được <code>await</code>, nên <code>fileBusy</code> mở khóa trước khi dữ liệu mới về. Thao tác tiếp theo <code>PUT</code> mảng cũ, ghi đè file vừa tải lên hoặc khôi phục file vừa xóa.</p>
+<p><strong>Đề xuất:</strong> cho <code>invalidateSession</code> trả promise và <code>await</code> nó trước khi mở khóa.</p>
+
+<h3><span class="tag high">Cao</span>4. Khôi phục phiên bỏ qua khóa refresh</h3>
+<p><code>components/providers/auth.provider.tsx:149</code></p>
+<pre>void performRefresh().finally(() =&gt; setSessionRestoring(false));</pre>
+<p>Gọi thẳng <code>performRefresh()</code> nên không qua khóa giữa các tab. Mở lại nhiều tab cùng lúc có thể refresh song song bằng cùng một cookie, và một số tab bị đăng xuất (tùy cách BE xoay vòng refresh token).</p>
+<p><strong>Đề xuất:</strong> gọi <code>refreshAccessTokenViaStore()</code>.</p>
+
+<h2>Lỗi nhỏ</h2>
+
+<h3><span class="tag low">Thấp</span>5. <code>aria-label</code> thiếu <code>$</code></h3>
+<p><code>components/classes/page/session-detail-page.tsx:656</code>: trình đọc màn hình đọc nguyên chữ <code>{copy.attendanceSectionTitle}</code>.</p>
+
+<h3><span class="tag low">Thấp</span>6. Lỗi tạm thời khi mở trang vẫn đẩy về đăng nhập</h3>
+<p><code>components/providers/auth.provider.tsx:149</code>: refresh trả <code>failed</code> (mạng, 5xx) thì không có token, nên guard chuyển về <code>/login</code>.</p>
+
+<h3><span class="tag low">Thấp</span>7. Đăng xuất thất bại vẫn giữ cookie</h3>
+<p><code>components/layout/app-sidebar.tsx:223</code>: nếu <code>/auth/logout</code> lỗi, state phía client bị xóa nhưng tải lại trang sẽ đăng nhập lại. Đáng chú ý trên máy dùng chung.</p>
+
+<h3><span class="tag low">Thấp</span>8. Đổi trạng thái hàng loạt lỗi một phần</h3>
+<p><code>components/classes/page/class-detail-page.tsx:556</code>: khi một request lỗi, danh sách không được tải lại dù các buổi khác có thể đã đổi.</p>
+
+<h2>Tài liệu lệch code</h2>
+<ul>
+  <li><code>.claude/rules/</code> vẫn hướng dẫn dùng Redux, trong khi code dùng Zustand.</li>
+  <li><code>CLAUDE.md</code> liệt kê các trang không còn tồn tại (<code>accounts</code>, <code>budgets</code>, <code>investments</code>...).</li>
+</ul>
+
+<h2>Bảo mật</h2>
+<p>Ở phần xử lý token, OAuth callback, proxy tải file và guard của <code>/api/jev</code>, lần review này không thấy lỗ hổng đáng kể. Đây không phải một đợt audit bảo mật đầy đủ.</p>
+
+<h2>Thứ tự sửa đề xuất</h2>
+<p>1 → 2 → 3 → 4, sau đó 5–8 và cập nhật tài liệu.</p>
+
+</body>
+</html>
