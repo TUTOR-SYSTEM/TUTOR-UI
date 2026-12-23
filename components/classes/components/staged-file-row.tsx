@@ -1,5 +1,6 @@
 import { Paperclip, X } from "lucide-react";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { isImageFile } from "@/lib/file-utils";
 import type { SessionFile } from "@/types";
 
@@ -23,8 +24,8 @@ export const StagedFileRow = ({
           onClick={onPreview}
           className="size-10 shrink-0 overflow-hidden rounded-md border"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <StoredImage
+            fileKey={file.key}
             src={file.url}
             alt={file.name}
             className="size-full object-cover"

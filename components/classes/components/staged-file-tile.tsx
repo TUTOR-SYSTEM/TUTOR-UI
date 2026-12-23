@@ -6,6 +6,7 @@ import {
   X,
 } from "lucide-react";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { Button } from "@/components/ui/button.ui";
 import { cn } from "@/lib/utils";
 import { isImageFile } from "@/lib/file-utils";
@@ -105,8 +106,8 @@ export const StagedFileTile = ({
             onClick={onPreview}
             className="size-full! w-full! h-full! rounded-none! border-0! bg-transparent! p-0!"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <StoredImage
+              fileKey={file.key}
               src={file.url}
               alt={file.name}
               className="size-full object-cover"

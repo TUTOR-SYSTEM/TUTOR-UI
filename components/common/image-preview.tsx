@@ -1,11 +1,14 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Download, Loader2 } from "lucide-react";
 
 type ImagePreviewProps = {
   src: string;
+  /** Key của tệp đã upload; có key thì ảnh được tải qua route có xác thực. */
+  fileKey?: string;
   name: string;
   onClose: () => void;
   onDownload?: () => void;
@@ -14,6 +17,7 @@ type ImagePreviewProps = {
 
 export function ImagePreview({
   src,
+  fileKey,
   name,
   onClose,
   onDownload,
@@ -64,8 +68,8 @@ export function ImagePreview({
             <X className="size-4" />
           </button>
         </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <StoredImage
+          fileKey={fileKey}
           src={src}
           alt={name}
           className="max-h-[80vh] max-w-[85vw] rounded-lg object-contain shadow-2xl"
