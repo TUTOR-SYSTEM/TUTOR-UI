@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { currentPersonName } from "@/lib/format/person-name";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -445,8 +446,8 @@ export const GradeWorkspace = ({
                 )}
                 onClick={handleImageClick}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <StoredImage
+                  fileKey={currentFile.key}
                   src={currentFile.url}
                   alt={currentFile.name}
                   className="w-full select-none"
@@ -600,8 +601,8 @@ export const GradeWorkspace = ({
                       className="flex items-center gap-2.5 rounded-lg border border-border/60 bg-card px-2.5 py-2"
                     >
                       {isImage ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <StoredImage
+                          fileKey={f.key}
                           src={f.url}
                           alt={f.name}
                           className="size-8 shrink-0 rounded-md object-cover"

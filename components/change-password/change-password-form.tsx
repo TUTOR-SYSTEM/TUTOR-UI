@@ -17,6 +17,7 @@ import {
 import { useChangePasswordCopy } from "@/hooks/useChangePasswordCopy.hook";
 import { useCurrentUserRoleOrNull } from "@/hooks/useCurrentUserRole";
 import { getErrorMessage } from "@/lib/axios";
+import { refreshAccessTokenViaStore } from "@/lib/axios/refresh-access-token";
 import { applyApiFieldErrors } from "@/lib/axios/form-error";
 import { ROLE_HOME } from "@/lib/rbac/roles";
 import { useUserActions } from "@/lib/services/user.service";
@@ -63,8 +64,10 @@ export function ChangePasswordForm() {
     mutate(
       { currentPassword: values.currentPassword, newPassword: values.newPassword },
       {
-        onSuccess: () => {
+        onSuccess: async () => {
           toast.success(copy.success);
+          // Access token cũ vẫn mang cờ "mật khẩu tạm" và bị gateway chặn: lấy token mới trước khi đi tiếp.
+          await refreshAccessTokenViaStore();
           setMustChangePasswordRequired(false);
           if (user) setUser({ ...user, mustChangePassword: false });
           if (role) {

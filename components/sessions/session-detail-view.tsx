@@ -204,6 +204,7 @@ const MaterialRow = ({
       {previewOpen && (
         <ImagePreview
           src={file.url}
+          fileKey={file.key}
           name={file.name}
           onClose={() => setPreviewOpen(false)}
           onDownload={handleDownload}

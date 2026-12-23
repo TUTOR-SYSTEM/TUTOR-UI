@@ -743,6 +743,7 @@ export const ExerciseSubmitPage = ({
                       {previewFile && (
                         <ImagePreview
                           src={previewFile.url}
+                          fileKey={previewFile.key}
                           name={previewFile.name}
                           onClose={() => setPreviewFile(null)}
                         />

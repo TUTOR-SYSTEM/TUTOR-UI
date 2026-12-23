@@ -156,6 +156,7 @@ export const DownloadFileRow = ({ file }: { file: SessionFile }) => {
       {previewOpen && (
         <ImagePreview
           src={file.url}
+          fileKey={file.key}
           name={file.name}
           onClose={() => setPreviewOpen(false)}
           onDownload={handlePreviewDownload}
