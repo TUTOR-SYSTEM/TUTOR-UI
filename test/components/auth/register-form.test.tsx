@@ -22,7 +22,6 @@ vi.mock("@/lib/services/auth.service", () => ({
 
 const oauth = vi.hoisted(() => ({
   startGoogleOAuth: vi.fn(),
-  startFacebookOAuth: vi.fn(),
 }));
 vi.mock("@/lib/oauth", () => oauth);
 
@@ -81,6 +80,14 @@ describe("RegisterForm", () => {
       expect((container.querySelector("#email") as HTMLInputElement).type).toBe("email");
       expect((container.querySelector("#password") as HTMLInputElement).autocomplete).toBe("new-password");
       expect((container.querySelector("#confirmPassword") as HTMLInputElement).autocomplete).toBe("new-password");
+    });
+
+    it("asks for Họ (lastName) first, then Tên (firstName), in Vietnamese", () => {
+      const { container } = render(<RegisterForm />);
+      expect(screen.getByLabelText("Họ")).toHaveAttribute("id", "lastName");
+      expect(screen.getByLabelText("Tên")).toHaveAttribute("id", "firstName");
+      const ids = [...container.querySelectorAll("input")].map((el) => el.id);
+      expect(ids.slice(0, 2)).toEqual(["lastName", "firstName"]);
     });
 
     it("renders masked password inputs by default", () => {
@@ -181,11 +188,11 @@ describe("RegisterForm", () => {
       });
     });
 
-    it("forwards the first name without trimming it", () => {
+    it("trims the first and last name", () => {
       const { container } = render(<RegisterForm />);
-      fill(container, { ...validValues, firstName: "  An  " });
+      fill(container, { ...validValues, firstName: "  An  ", lastName: "   " });
       submit();
-      expect(mutation.register.mutate.mock.calls[0][0].firstName).toBe("  An  ");
+      expect(mutation.register.mutate.mock.calls[0][0]).toMatchObject({ firstName: "An", lastName: "" });
     });
   });
 
@@ -264,10 +271,9 @@ describe("RegisterForm", () => {
       expect(oauth.startGoogleOAuth).toHaveBeenCalledTimes(1);
     });
 
-    it("starts Facebook OAuth from the Facebook button", () => {
+    it("hides Facebook while the gateway has it disabled", () => {
       render(<RegisterForm />);
-      fireEvent.click(screen.getByRole("button", { name: /Facebook/ }));
-      expect(oauth.startFacebookOAuth).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("button", { name: /Facebook/ })).not.toBeInTheDocument();
     });
   });
 });

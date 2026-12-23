@@ -14,8 +14,12 @@ export function isCompleteOtp(value: string): boolean {
   return new RegExp(`^\\d{${OTP_LENGTH}}$`).test(value);
 }
 
-/** `true` khi lỗi 422 từ BE nói về field `otp` (mã sai/hết hạn) — dùng để đưa user về bước nhập mã. */
+/**
+ * `true` khi BE từ chối mã ở `verify-otp` / `reset-password`: 400 là mã sai hoặc hết hạn (hai endpoint
+ * này không trả 400 cho lý do người dùng gặp nào khác), hoặc 422 trên field `otp`.
+ */
 export function isOtpError(error: unknown): boolean {
+  if ((error as { statusCode?: number })?.statusCode === 400) return true;
   const data = (error as { data?: { errors?: unknown; issues?: unknown } })
     ?.data;
   const hit = (list: unknown, key: "field" | "path") =>

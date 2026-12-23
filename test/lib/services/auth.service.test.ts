@@ -8,16 +8,18 @@ import { usePost } from "@/lib/axios/query";
 import { useAuthActions } from "@/lib/services/auth.service";
 
 describe("auth.service", () => {
-  it("exposes login, register, forgotPassword, resetPassword, verifyEmail, setupParentPassword and logout mutations", () => {
+  it("exposes login, register, forgotPassword, resetPassword, verifyEmail, resendVerifyEmail, setupParentPassword and logout mutations", () => {
     const actions = useAuthActions();
     expect(Object.keys(actions).sort()).toEqual([
       "forgotPassword",
       "login",
       "logout",
       "register",
+      "resendVerifyEmail",
       "resetPassword",
       "setupParentPassword",
       "verifyEmail",
+      "verifyResetOtp",
     ]);
   });
 
@@ -35,7 +37,9 @@ describe("auth.service", () => {
         "/auth/register",
         "/auth/forgot-password",
         "/auth/reset-password",
+        "/auth/verify-otp",
         "/auth/verify-email",
+        "/auth/resend-verify-email",
       ]),
     );
   });

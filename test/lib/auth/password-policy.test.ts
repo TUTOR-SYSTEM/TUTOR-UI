@@ -8,16 +8,18 @@ import {
 const newMsgs = { tooShort: "short", tooLong: "long", complexity: "complex" };
 const loginMsgs = { required: "required", tooLong: "long" };
 
-describe("newPasswordError (create / reset: 8-100 + complexity)", () => {
-  it("accepts a valid password of 8 to 100 characters", () => {
+describe("newPasswordError (create / reset: 8 characters to 72 bytes + complexity)", () => {
+  it("accepts a valid password of 8 characters to 72 bytes", () => {
     expect(newPasswordError("Abcdef1!", newMsgs)).toBeNull();
-    expect(newPasswordError(`Aa1!${"x".repeat(96)}`, newMsgs)).toBeNull();
+    expect(newPasswordError(`Aa1!${"x".repeat(68)}`, newMsgs)).toBeNull();
   });
 
-  it("rejects under 8 and over 100 characters", () => {
+  it("rejects under 8 characters and over 72 bytes", () => {
     expect(newPasswordError("Abc1!ef", newMsgs)).toBe("short");
     expect(newPasswordError("", newMsgs)).toBe("short");
-    expect(newPasswordError(`Aa1!${"x".repeat(97)}`, newMsgs)).toBe("long");
+    expect(newPasswordError(`Aa1!${"x".repeat(69)}`, newMsgs)).toBe("long");
+    // "ệ" là 3 byte UTF-8: 4 + 23 * 3 = 73 byte dù chỉ có 27 ký tự.
+    expect(newPasswordError(`Aa1!${"ệ".repeat(23)}`, newMsgs)).toBe("long");
   });
 
   it("rejects passwords missing lowercase, uppercase, digit or special character", () => {

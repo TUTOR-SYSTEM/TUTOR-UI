@@ -46,7 +46,7 @@ export const SetupParentPassword = () => {
 
     const passwordError = newPasswordError(values.password, {
       tooShort: shared.passwordTooShort,
-      tooLong: shared.passwordTooLong,
+      tooLong: shared.newPasswordTooLong,
       complexity: shared.passwordComplexity,
     });
     if (passwordError) {

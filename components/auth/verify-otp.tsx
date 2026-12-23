@@ -2,87 +2,100 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
+import { toast } from "sonner";
 import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
 
 import { OtpInput } from "@/components/ui/otp-input.ui";
 import { Button } from "@/components/ui/button.ui";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
+import { useResendResetCode } from "@/hooks/useResendResetCode.hook";
 import { useAuthActions } from "@/lib/services/auth.service";
 import { getErrorMessage } from "@/lib/axios";
-import { saveResetSession } from "@/lib/auth/reset-session";
+import {
+  isResetKey,
+  readResetSession,
+  saveResetSession,
+  verifyOtpUrl,
+} from "@/lib/auth/reset-session";
 import {
   OTP_LENGTH,
-  OTP_RESEND_COOLDOWN_SECONDS,
   isCompleteOtp,
+  isOtpError,
 } from "@/lib/auth/otp";
+import { ApiError } from "@/types";
 import { AuthSubmitButton, AuthTextField } from "./auth-ui";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const noSubscribe = () => () => {};
 
 /**
  * Bước 1 của đặt lại mật khẩu: nhập mã 6 số trong email, rồi chuyển sang /reset-password.
- * BE chưa có endpoint kiểm mã riêng — mã được BE xác thực khi gửi mật khẩu mới ở bước 2.
+ * URL chỉ mang `key` do BE cấp, không mang email.
+ * `POST /auth/verify-otp` kiểm mã nhưng không tiêu mã; BE kiểm lại lần nữa khi gửi mật khẩu mới.
  */
 export const VerifyOtp = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { verifyOtp: t, shared } = useAuthCopy();
-  const { forgotPassword } = useAuthActions();
+  const { verifyResetOtp } = useAuthActions();
 
-  const [email, setEmail] = useState(searchParams.get("email") ?? "");
+  const key = searchParams.get("key") ?? "";
+  const validKey = isResetKey(key);
+  // Email chỉ để hiển thị; mở link ở tab khác thì không có, nhưng `key` vẫn đủ để đặt lại mật khẩu.
+  const email = useSyncExternalStore(
+    noSubscribe,
+    () => {
+      const session = readResetSession();
+      return session?.key === key ? (session.email ?? "") : "";
+    },
+    () => "",
+  );
   const [otp, setOtp] = useState("");
-  const [emailError, setEmailError] = useState<string | null>(null);
   const [otpError, setOtpError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [rootError, setRootError] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
+    if (!validKey) router.replace("/forgot-password");
+  }, [validKey, router]);
 
-  const validEmail = () => {
-    if (EMAIL_PATTERN.test(email.trim())) return true;
-    setEmailError(shared.requiredField);
-    return false;
-  };
+  const { resend, cooldown, isPending: resending } = useResendResetCode({
+    key,
+    copy: { success: t.codeResent, error: t.errorFallback },
+    onResent: (nextKey) => {
+      setOtp("");
+      setOtpError(null);
+      if (nextKey !== key) router.replace(verifyOtpUrl(nextKey));
+    },
+    onExpired: () => router.replace("/forgot-password"),
+  });
 
-  const handleResend = () => {
-    setNotice(null);
-    setRootError(null);
-    if (!validEmail()) return;
-    forgotPassword.mutate(
-      { email: email.trim() },
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setOtpError(null);
+    if (!isCompleteOtp(otp)) {
+      setOtpError(t.otpIncomplete);
+      return;
+    }
+    verifyResetOtp.mutate(
+      { key, otp },
       {
         onSuccess: () => {
-          setCooldown(OTP_RESEND_COOLDOWN_SECONDS);
-          setOtp("");
-          setNotice(t.codeResent);
+          const session = readResetSession();
+          saveResetSession({ ...(session?.key === key ? session : {}), key, otp });
+          router.push("/reset-password");
         },
-        onError: (error) =>
-          setRootError(getErrorMessage(error, t.errorFallback)),
+        onError: (error) => {
+          // Chỉ lỗi validate (422) của mã báo dưới ô nhập; 400 (mã sai/hết hạn) và lỗi khác thì toast.
+          const message = getErrorMessage(error, t.verifyErrorFallback);
+          if (error instanceof ApiError && error.statusCode === 422 && isOtpError(error))
+            setOtpError(message);
+          else toast.error(message);
+        },
       },
     );
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setEmailError(null);
-    setOtpError(null);
-    setNotice(null);
-    let valid = validEmail();
-    if (!isCompleteOtp(otp)) {
-      setOtpError(t.otpIncomplete);
-      valid = false;
-    }
-    if (!valid) return;
-    saveResetSession({ email: email.trim(), otp });
-    router.push("/reset-password");
-  };
+  if (!validKey) return null;
 
   return (
     <div className="flex flex-col gap-7">
@@ -92,17 +105,17 @@ export const VerifyOtp = () => {
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-        <AuthTextField
-          id="verify-email"
-          type="email"
-          label={t.emailLabel}
-          autoComplete="email"
-          placeholder={t.emailPlaceholder}
-          icon={<Mail className="size-4" aria-hidden />}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          error={emailError ?? undefined}
-        />
+        {email ? (
+          <AuthTextField
+            id="verify-email"
+            type="email"
+            label={t.emailLabel}
+            icon={<Mail className="size-4" aria-hidden />}
+            value={email}
+            readOnly
+            disabled
+          />
+        ) : null}
 
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium text-foreground">
@@ -127,26 +140,17 @@ export const VerifyOtp = () => {
           )}
         </div>
 
-        <AuthSubmitButton pending={false} pendingLabel={t.submit}>
+        <AuthSubmitButton pending={verifyResetOtp.isPending}>
           {t.submit}
         </AuthSubmitButton>
-
-        {notice ? (
-          <p className="rounded-xl bg-primary/10 px-4 py-2.5 text-center text-xs font-medium text-primary">
-            {notice}
-          </p>
-        ) : null}
-        {rootError ? (
-          <p className="text-center text-xs text-red-500">{rootError}</p>
-        ) : null}
       </form>
 
       <div className="flex flex-col items-center gap-3 text-sm">
         <Button
           type="button"
           variant="link"
-          onClick={handleResend}
-          disabled={cooldown > 0 || forgotPassword.isPending}
+          onClick={resend}
+          disabled={cooldown > 0 || resending}
           className="h-auto! font-medium text-primary transition-colors hover:text-primary-hover hover:no-underline disabled:cursor-not-allowed disabled:text-muted-foreground"
         >
           {cooldown > 0

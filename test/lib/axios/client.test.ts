@@ -190,4 +190,23 @@ describe("401 response interceptor", () => {
     expect(adapterCalls).toBe(2);
     expect(useAuthStore.getState().accessToken).toBe("new-a");
   });
+
+  it("does not resend the request when the cookie now belongs to another account", async () => {
+    refreshAccessTokenViaStore.mockResolvedValue("switched");
+
+    await expect(callWith401(unauthorizedThenOkAdapter)).rejects.toBeInstanceOf(ApiError);
+    expect(adapterCalls).toBe(1);
+  });
+
+  it("does not resend a request of account A with a token of account B", async () => {
+    const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`;
+    useAuthStore.setState({ accessToken: tokenOf("A") }, false);
+    refreshAccessTokenViaStore.mockImplementation(async () => {
+      useAuthStore.getState().setCredentials({ accessToken: tokenOf("B") });
+      return "refreshed";
+    });
+
+    await expect(callWith401(unauthorizedThenOkAdapter)).rejects.toBeInstanceOf(ApiError);
+    expect(adapterCalls).toBe(1);
+  });
 });

@@ -7,7 +7,7 @@ import { ApiError } from "@/types";
 import { apiGet } from "@/lib/axios/query";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { clearLegacyAuthTokens } from "@/lib/axios/auth-storage";
-import { performRefresh } from "@/lib/axios/refresh-access-token";
+import { restoreSession } from "@/lib/axios/refresh-access-token";
 import { useAuthStore } from "@/zustand/auth.store";
 import { useGlobalStore } from "@/zustand/global.store";
 import { useLocaleStore } from "@/zustand/locale.store";
@@ -47,6 +47,7 @@ export const useAuth = () => {
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const startSession = useAuthStore((s) => s.startSession);
   const sessionRestoring = useAuthStore((s) => s.sessionRestoring);
+  const sessionRestoreFailed = useAuthStore((s) => s.sessionRestoreFailed);
   const hasHydrated = useHasHydrated(useAuthStore);
 
   const clearSession = useCallback(() => clearAuth(), [clearAuth]);
@@ -56,6 +57,8 @@ export const useAuth = () => {
     user,
     /** Đã xử lý xong bước kiểm tra token (hoặc không có token để kiểm tra). */
     isAuthReady: hasHydrated && !sessionRestoring && (!accessToken || sessionChecked),
+    /** Không khôi phục được phiên vì lỗi tạm thời: chưa thể kết luận là đã đăng xuất. */
+    sessionRestoreFailed,
     /**
      * Có access token VÀ server đã trả profile. Chưa có profile (vừa login, đang tải, hoặc lỗi
      * tạm thời) thì chưa coi là đã đăng nhập.
@@ -134,6 +137,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Khôi phục phiên khi mở trang: access token không còn lưu localStorage (S4), nên đổi refresh
   // cookie httpOnly lấy access token mới. Có token trong bộ nhớ (hiếm) thì bỏ qua bước này. Xong
   // thì bỏ cờ sessionRestoring để guard quyết định (vào app, hoặc về /login nếu không có phiên).
+  // Phải refresh qua khóa giữa các tab: mở lại nhiều tab cùng lúc mà gọi thẳng thì tab sau gửi lại
+  // cookie đã xoay vòng, bị 401 hoặc làm server thu hồi cả phiên.
   // Mỗi tab tự refresh; đăng xuất ở một tab thu hồi refresh cookie nên các tab khác cũng bị đăng xuất
   // ở lần gọi API kế tiếp.
   const setSessionRestoring = useAuthStore((s) => s.setSessionRestoring);
@@ -146,7 +151,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setSessionRestoring(false);
       return;
     }
-    void performRefresh().finally(() => setSessionRestoring(false));
+    void restoreSession();
   }, [hasHydrated, setSessionRestoring]);
 
   // `<html lang>` theo ngôn ngữ đang chọn (trình đọc màn hình, dịch tự động, gạch nối).
