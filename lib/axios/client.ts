@@ -195,7 +195,7 @@ axiosInstance.interceptors.response.use(
         );
       }
       if (outcome === "failed" || outcome === "switched") {
-        // Lỗi tạm thời (mạng/5xx/timeout): giữ nguyên phiên để lần gọi sau refresh lại,
+        // Không có response (mạng/timeout): giữ nguyên phiên để lần gọi sau refresh lại,
         // chỉ reject request hiện tại — không đăng xuất người dùng. `switched`: trang đang tải lại
         // theo tài khoản mới.
         return Promise.reject(toApiError(error));

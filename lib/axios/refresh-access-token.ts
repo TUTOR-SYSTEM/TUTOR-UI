@@ -6,8 +6,8 @@ import { useAuthStore } from "@/zustand/auth.store";
 
 /**
  * - `refreshed`: access token mới đã được lưu.
- * - `rejected`: refresh token bị từ chối (400/401/403 hoặc không hợp lệ) — phiên đã bị xóa.
- * - `failed`: lỗi tạm thời (mạng, 5xx, timeout) — giữ nguyên phiên, thử lại sau.
+ * - `rejected`: server trả lỗi (mọi HTTP status) hoặc response không hợp lệ — phiên đã bị xóa.
+ * - `failed`: không nhận được response (mạng, timeout) — giữ nguyên phiên, thử lại sau.
  * - `switched`: cookie nay thuộc tài khoản khác (đăng nhập ở tab khác) — phiên cũ của tab đã bị xóa và
  *   trang đang tải lại. Không được gửi lại request cũ, vì nó sẽ chạy dưới tài khoản mới.
  */
@@ -16,9 +16,9 @@ export type RefreshOutcome = "refreshed" | "rejected" | "failed" | "switched";
 let refreshInFlight: Promise<RefreshOutcome> | null = null;
 
 const isRefreshRejected = (error: unknown): boolean => {
-  if (!axios.isAxiosError(error)) return false;
-  const status = error.response?.status;
-  return status === 400 || status === 401 || status === 403;
+  // Không có response (mất mạng, timeout) thì chưa biết phiên còn hay hết; mọi trường hợp khác là
+  // refresh thất bại.
+  return !axios.isAxiosError(error) || error.response !== undefined;
 };
 
 export const performRefresh = async (): Promise<RefreshOutcome> => {
@@ -78,7 +78,7 @@ export const refreshAccessTokenViaStore = (): Promise<RefreshOutcome> => {
 export const RESTORE_RETRY_DELAYS_MS = [1_000, 2_000];
 
 /**
- * Khôi phục phiên khi mở trang (hoặc khi bấm "Thử lại"). Lỗi tạm thời (mạng, 429, 5xx) không có nghĩa
+ * Khôi phục phiên khi mở trang (hoặc khi bấm "Thử lại"). Lỗi mạng/timeout không có nghĩa
  * là hết phiên: thử lại vài lần, vẫn lỗi thì bật `sessionRestoreFailed` để `AuthGuard` báo lỗi thay vì
  * đưa người dùng về /login.
  */
