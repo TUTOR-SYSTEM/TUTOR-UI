@@ -8,8 +8,11 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api-tutor.haiphan.org/api}
+        NEXT_PUBLIC_THIRD_SERVICE_URL: ${NEXT_PUBLIC_THIRD_SERVICE_URL:-http://localhost:4001}
+        IMAGE_REMOTE_HOSTS: ${IMAGE_REMOTE_HOSTS:-}
         GIT_COMMIT: ${GIT_COMMIT:-unknown}
-    image: ui:latest
+    # Trên VPS, deploy.sh đặt UI_IMAGE là image trên Docker Hub.
+    image: ${UI_IMAGE:-ui:latest}
     container_name: ui
     env_file:
       - path: docker.env
