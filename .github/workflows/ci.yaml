@@ -3,7 +3,7 @@ on:
   pull_request:
   workflow_dispatch:
 
-permission:
+permissions:
   contents: read
 
 env:
@@ -11,7 +11,7 @@ env:
 
 jobs:
   ci:
-    run-ons: ubuntu-24.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -19,12 +19,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: bun
 
-      - run: bun i
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - name: lint
+        run: bun run lint
 
       - name: typecheck
-        run: bun run lint
+        run: bun run typecheck
 
       - name: test
         run: bun run test
@@ -32,4 +36,4 @@ jobs:
       - name: build
         run: bun run build
         env:
-          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL}}
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
