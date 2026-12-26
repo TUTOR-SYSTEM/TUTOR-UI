@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useCurrentUserId } from "@/hooks/useCurrentUserId";
@@ -13,6 +13,7 @@ describe("useCurrentUserId", () => {
   });
 
   afterEach(() => {
+    cleanup(); // gỡ component trước khi đặt lại store
     useAuthStore.setState(initial, true);
   });
 
@@ -37,7 +38,9 @@ describe("useCurrentUserId", () => {
     useAuthStore.setState({ accessToken: jwt({ role: "TUTOR" }), user: { role: "TUTOR" } as never }, false);
     expect(renderHook(() => useCurrentUserId()).result.current).toBeNull();
 
-    useAuthStore.setState({ accessToken: "garbage", user: { role: "TUTOR" } as never }, false);
+    act(() => {
+      useAuthStore.setState({ accessToken: "garbage", user: { role: "TUTOR" } as never }, false);
+    });
     expect(renderHook(() => useCurrentUserId()).result.current).toBeNull();
   });
 });

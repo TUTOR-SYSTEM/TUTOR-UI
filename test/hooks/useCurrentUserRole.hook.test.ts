@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
@@ -16,6 +16,8 @@ describe("useCurrentUserRole", () => {
   });
 
   afterEach(() => {
+    // Gỡ hook trước khi đặt lại store, để không có component nào re-render ngoài `act`.
+    cleanup();
     useAuthStore.setState(initial, true);
   });
 
@@ -46,7 +48,9 @@ describe("useCurrentUserRole", () => {
     useAuthStore.setState({ user: { role: "parent" } as never }, false);
     expect(renderHook(() => useCurrentUserRole()).result.current).toBe("PARENT");
 
-    useAuthStore.setState({ user: { role: "root" } as never, accessToken: jwt({ role: "x" }) }, false);
+    act(() => {
+      useAuthStore.setState({ user: { role: "root" } as never, accessToken: jwt({ role: "x" }) }, false);
+    });
     expect(renderHook(() => useCurrentUserRole()).result.current).toBe("TUTOR");
   });
 

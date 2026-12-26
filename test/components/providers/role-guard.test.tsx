@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
@@ -25,6 +25,7 @@ describe("RoleGuard", () => {
   });
 
   afterEach(() => {
+    cleanup(); // gỡ component trước khi đặt lại store
     useAuthStore.setState(initial, true);
   });
 
@@ -58,6 +59,7 @@ describe("RouteAccessGuard", () => {
   });
 
   afterEach(() => {
+    cleanup(); // gỡ component trước khi đặt lại store
     useAuthStore.setState(initial, true);
   });
 

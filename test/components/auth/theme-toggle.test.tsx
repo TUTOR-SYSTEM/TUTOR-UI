@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthScreen } from "@/components/auth/auth-ui";
@@ -42,7 +42,7 @@ describe("ThemeToggle on the auth screen", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "light");
     renderScreen();
     // ThemeProvider applies the stored theme in a timeout; let it settle first.
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
 
     fireEvent.click(screen.getByRole("button", { name: t.themeDark }));
     expect(document.documentElement.classList.contains("dark")).toBe(true);

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authDictionary } from "@/lib/i18n/auth.dictionary";
@@ -68,6 +68,7 @@ describe("LoginForm", () => {
   });
 
   afterEach(() => {
+    cleanup(); // gỡ component trước khi đặt lại store
     useAuthStore.setState(initialAuth, true);
     window.history.replaceState(null, "", "/login");
   });
