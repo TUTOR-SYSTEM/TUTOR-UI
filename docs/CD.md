@@ -20,9 +20,19 @@ graph LR
 
 Image được build **trên GitHub Actions** từ `Dockerfile`, VPS không phải build. Image có hai tag: mã commit và `latest`.
 
+## Cách nhanh: chạy script
+
+Chạy trên máy của bạn, làm thay bước 1, 2 và các secret `VPS_*` ở bước 3:
+
+```bash
+bash scripts/setup-vps.sh <ip-hoặc-domain> deploy
+```
+
+Cần `gh auth login` với quyền admin repo, đăng nhập được `root@VPS`, và VPS đã cài curl, Docker, Compose plugin. Phần Docker Hub và các variable ở bước 3 vẫn khai tay.
+
 ## Bước 1: Chuẩn bị VPS (làm một lần)
 
-Cần có Git, Docker Engine, Docker Compose plugin và `curl`.
+Cần có Docker Engine, Docker Compose plugin và `curl`.
 
 Tạo user riêng để deploy (chạy bằng `root`):
 
@@ -34,26 +44,9 @@ su - deploy
 
 > User trong nhóm `docker` có quyền gần như `root`. Chỉ dùng user này cho deploy và giữ kín key của nó.
 
-### Cho VPS đọc được repo
+### VPS không cần quyền đọc repo
 
-Chạy bằng user `deploy`:
-
-```bash
-mkdir -p ~/.ssh && chmod 700 ~/.ssh
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N ""
-cat ~/.ssh/id_ed25519.pub
-```
-
-Thêm public key vừa in vào GitHub: repo → Settings → **Deploy keys** (không tick quyền ghi). Sau đó:
-
-```bash
-git clone git@github.com:TUTOR-SYSTEM/TUTOR-UI.git ~/tutor/TUTOR-UI
-cd ~/tutor/TUTOR-UI
-cp docker.env.example docker.env
-nano docker.env
-```
-
-`docker.env` chỉ còn là biến lúc container chạy. Các biến `NEXT_PUBLIC_*` được nhúng vào image lúc build, nên khai trên GitHub (bước 3).
+Workflow tự chép `docker-compose.yml` và `scripts/deploy.sh` vào `~/tutor/TUTOR-UI` qua SSH ở mỗi lần deploy, nên không cần deploy key hay `git clone`. Nếu app cần biến lúc container chạy, tạo `~/tutor/TUTOR-UI/docker.env` (không bắt buộc). Các biến `NEXT_PUBLIC_*` được nhúng vào image lúc build, khai trên GitHub (bước 3).
 
 ### Cho VPS kéo được image
 
@@ -158,7 +151,7 @@ docker inspect ui --format '{{ index .Config.Labels "org.opencontainers.image.re
 Mỗi commit có một tag riêng trên Docker Hub, nên không cần build lại:
 
 ```bash
-cd ~/tutor/TUTOR-UI
+cd ~/tutor/TUTOR-UI   # dùng file của lần deploy gần nhất
 UI_IMAGE=<dockerhub-username>/tutor-ui:<commit-cũ> bash scripts/deploy.sh
 ```
 
@@ -171,7 +164,7 @@ Vào tab Actions → `Deploy` → lần chạy bị lỗi. Phần **Annotations*
 | Thông báo | Ý nghĩa |
 |---|---|
 | `Chưa khai variable/secret ...` | Thiếu cấu hình trên GitHub. Mọi biến thiếu được liệt kê cùng lúc, trước khi build |
-| `Job ... lỗi ở bước: ...` | `config`, `checkout`, `buildx`, `dockerhub_login`, `build_push`, `ssh_setup` hoặc `remote_deploy` |
+| `Job ... lỗi ở bước: ...` | `config`, `checkout`, `buildx`, `dockerhub_login`, `build_push`, `checkout_deploy_files`, `ssh_setup`, `copy_files` hoặc `remote_deploy` |
 | `Lỗi SSH` | Không kết nối hoặc không đăng nhập được VPS |
 | `Lỗi trên VPS: Lỗi ở bước: ...` | Lệnh trên VPS thất bại ở bước được nêu |
 
@@ -185,7 +178,7 @@ Log chỉ in tên biến, không in giá trị.
 | `pull access denied` trên VPS | `docker login` bằng user `deploy` |
 | `Permission denied (publickey)` | `VPS_SSH_KEY`, `authorized_keys`, `VPS_USER` |
 | `Host key verification failed` | `VPS_KNOWN_HOSTS` |
-| `git fetch` bị từ chối | Deploy key trên GitHub |
+| Lỗi ở `copy_files` | SSH, quyền ghi vào `~/tutor` |
 | `permission denied ... docker.sock` | User chưa thuộc nhóm `docker` |
 | Web gọi sai API | Variable `NEXT_PUBLIC_API_URL`, sửa xong phải chạy lại `Deploy` |
 | Health check fail | `docker compose logs ui` |
