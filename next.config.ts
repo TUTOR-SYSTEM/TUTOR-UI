@@ -4,10 +4,11 @@ import type { NextConfig } from "next";
 /**
  * Host được phép cho `next/image` (ảnh đại diện…). Đặt `IMAGE_REMOTE_HOSTS` lúc build là danh
  * sách hostname cách nhau bằng dấu phẩy, ví dụ `pub-xxxx.r2.dev,res.cloudinary.com`, để chỉ tối ưu
- * ảnh từ bucket của mình. Không đặt thì giữ mặc định cũ (`*.r2.dev` cho phép bucket R2 của bất
- * kỳ ai, nên production nên đặt biến này).
+ * ảnh từ bucket của mình. Không đặt thì dùng bucket R2 của dự án (khớp mặc định trong Dockerfile).
+ * Không dùng `*.r2.dev`: wildcard đó cho bộ tối ưu ảnh nhận ảnh từ bucket R2 của bất kỳ ai.
  */
-const imageHosts = (process.env.IMAGE_REMOTE_HOSTS?.trim() || "res.cloudinary.com,*.r2.dev")
+const DEFAULT_IMAGE_HOSTS = "res.cloudinary.com,pub-24a3d2446f7348708a2cae2d9902bc6f.r2.dev";
+const imageHosts = (process.env.IMAGE_REMOTE_HOSTS?.trim() || DEFAULT_IMAGE_HOSTS)
   .split(",")
   .map((host) => host.trim())
   .filter(Boolean);

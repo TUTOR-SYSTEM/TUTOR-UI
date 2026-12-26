@@ -201,11 +201,10 @@ export const ExerciseSubmitPage = ({
     [sessionTutor],
   );
 
-  /* ── Class roster — used for "Sĩ số" in the hero ── */
+  /* ── Sĩ số trong hero: lấy từ `/watches` (không gọi roster có số điện thoại của cả lớp) ── */
   const { data: roster } = useClassActions({
-    studentsClassId: classId,
-    studentsOptions: { enabled: !!classId },
-  }).students;
+    watchStudentsClassId: classId,
+  }).watchStudents;
 
   /* ── My attendance for this session ── */
   const { data: attendanceRecords } = useAttendanceActions({
