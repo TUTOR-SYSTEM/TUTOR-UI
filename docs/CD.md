@@ -1,0 +1,193 @@
+# Deploy lên VPS sau khi CI xong (TUTOR-UI)
+
+Workflow `Deploy` build image từ đúng commit vừa qua CI, push lên **Docker Hub**, rồi SSH vào VPS để kéo image về và chạy.
+
+> Cần làm xong bước 1–3 trước khi merge vào `develop`, nếu không workflow `Deploy` sẽ lỗi.
+
+## Luồng chạy
+
+```mermaid
+graph LR
+  setup --> typecheck --> build
+  setup --> lint --> build
+  setup --> test --> build
+  build -->|CI đạt trên develop| docker[build image]
+  docker -->|push| Hub[Docker Hub]
+  docker --> deploy
+  Hub -->|pull| VPS
+  deploy -->|SSH| VPS
+```
+
+Image được build **trên GitHub Actions** từ `Dockerfile`, VPS không phải build. Image có hai tag: mã commit và `latest`.
+
+## Bước 1: Chuẩn bị VPS (làm một lần)
+
+Cần có Git, Docker Engine, Docker Compose plugin và `curl`.
+
+Tạo user riêng để deploy (chạy bằng `root`):
+
+```bash
+adduser --disabled-password --gecos "" deploy
+usermod -aG docker deploy
+su - deploy
+```
+
+> User trong nhóm `docker` có quyền gần như `root`. Chỉ dùng user này cho deploy và giữ kín key của nó.
+
+### Cho VPS đọc được repo
+
+Chạy bằng user `deploy`:
+
+```bash
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N ""
+cat ~/.ssh/id_ed25519.pub
+```
+
+Thêm public key vừa in vào GitHub: repo → Settings → **Deploy keys** (không tick quyền ghi). Sau đó:
+
+```bash
+git clone git@github.com:TUTOR-SYSTEM/TUTOR-UI.git ~/tutor/TUTOR-UI
+cd ~/tutor/TUTOR-UI
+cp docker.env.example docker.env
+nano docker.env
+```
+
+`docker.env` chỉ còn là biến lúc container chạy. Các biến `NEXT_PUBLIC_*` được nhúng vào image lúc build, nên khai trên GitHub (bước 3).
+
+### Cho VPS kéo được image
+
+Nếu repo trên Docker Hub để riêng tư, chạy một lần bằng user `deploy`, dùng access token **chỉ đọc**:
+
+```bash
+docker login -u <dockerhub-username>
+```
+
+## Bước 2: Tạo key cho GitHub Actions vào VPS
+
+Chạy trên máy của bạn:
+
+```bash
+ssh-keygen -t ed25519 -f ./gha_deploy -N "" -C "github-actions"
+```
+
+- Nội dung `gha_deploy.pub`: thêm vào `/home/deploy/.ssh/authorized_keys` trên VPS (file quyền `600`, chủ là `deploy`).
+- Nội dung `gha_deploy`: dán vào secret `VPS_SSH_KEY`, rồi xoá cả hai file ở máy.
+
+Lấy host key của VPS:
+
+```bash
+ssh-keyscan -p 22 <IP-hoặc-domain-VPS>
+```
+
+Đối chiếu fingerprint với VPS (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`), rồi dùng kết quả cho `VPS_KNOWN_HOSTS`.
+
+## Bước 3: Khai trên GitHub
+
+Settings → Secrets and variables → Actions:
+
+| Loại | Tên | Giá trị |
+|---|---|---|
+| Secret | `VPS_SSH_KEY` | Private key `gha_deploy` |
+| Secret | `VPS_KNOWN_HOSTS` | Kết quả `ssh-keyscan` |
+| Secret | `VPS_HOST` | IP hoặc domain của VPS |
+| Secret | `VPS_USER` | `deploy` |
+| Secret | `DOCKERHUB_TOKEN` | Access token Docker Hub, quyền Read & Write |
+| Variable | `DOCKERHUB_USERNAME` | Tên tài khoản Docker Hub |
+| Variable | `NEXT_PUBLIC_API_URL` | Địa chỉ API mà **trình duyệt** gọi tới |
+| Variable | `NEXT_PUBLIC_THIRD_SERVICE_URL` | Cần nếu app dùng THIRD_SERVICE (mặc định `http://localhost:4001`) |
+| Variable | `IMAGE_REMOTE_HOSTS` | Tuỳ chọn |
+
+Trên Docker Hub, tạo repository `tutor-ui` (chọn private nếu không muốn công khai) và tạo token ở Account settings → Personal access tokens. Push lên repo chưa tồn tại sẽ tạo repo theo mặc định của tài khoản, có thể là công khai.
+
+SSH dùng cổng 22. Nếu VPS dùng cổng khác, thêm `-p <cổng>` vào lệnh `ssh` trong `cd.yaml` và dùng cùng cổng khi `ssh-keyscan`.
+
+## Bước 4: Các file deploy
+
+| File | Vai trò |
+|---|---|
+| `.github/workflows/cd.yaml` | Workflow `Deploy`: job `docker` build và push image, job `deploy` SSH vào VPS |
+| `scripts/deploy.sh` | Chạy trên VPS: kéo image, chạy lại container, health check |
+| `docker-compose.yml` | `image: ${UI_IMAGE:-ui:latest}` để VPS dùng image trên Docker Hub |
+
+`ci.yaml` không cần sửa.
+
+| Dòng trong `cd.yaml` | Giải thích |
+|---|---|
+| `workflow_run` | Chạy khi workflow `CI` kết thúc trên `develop` |
+| `conclusion == 'success'` | Chỉ chạy khi CI đạt |
+| `event == 'push'` | Bỏ qua lần CI chạy cho pull request |
+| `workflow_dispatch` | Chạy tay, chỉ có tác dụng trên `develop`; không kiểm lại kết quả CI |
+| `DEPLOY_SHA` | Commit đã qua CI (chạy tay thì là commit mới nhất của `develop`) |
+| `IMAGE` | `<dockerhub-username>/tutor-ui` |
+| `setup-buildx-action` | Bật BuildKit, `Dockerfile` cần cho `RUN --mount` |
+| `login-action` | Đăng nhập Docker Hub bằng token |
+| `build-push-action` | Build image và push hai tag |
+| `cache-from`, `cache-to` | Lưu cache layer trên GitHub để lần build sau nhanh hơn |
+| `needs: docker` | Chỉ deploy khi push image thành công |
+| `concurrency` | Mỗi lúc chỉ một lần deploy, không huỷ lần đang chạy |
+
+`workflow_run` chỉ hoạt động khi `cd.yaml` đã có trên nhánh mặc định `develop`. Tên trong `workflows: [CI]` phải khớp `name:` của `ci.yaml`.
+
+Image build cho `linux/amd64`. VPS dùng ARM thì cần thêm `platforms: linux/arm64` vào `build-push-action`.
+
+## Bước 5: Domain và HTTPS
+
+Container mở cổng `8080`. Đặt Nginx hoặc Caddy phía trước để có HTTPS, ví dụ với Caddy:
+
+```
+tutor.example.com {
+    reverse_proxy localhost:8080
+}
+```
+
+Docker mở cổng bỏ qua luật `ufw`. Nếu reverse proxy chạy ngay trên VPS, đổi `ports` thành `"127.0.0.1:8080:3000"` để không truy cập thẳng từ ngoài.
+
+## Bước 6: Kiểm tra
+
+1. Push lên nhánh khác `develop`: workflow `Deploy` không chạy.
+2. Merge vào `develop`: `CI` chạy xong và đạt thì `Deploy` chạy.
+3. Trên VPS, xem commit đang chạy:
+
+```bash
+docker inspect ui --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}'
+```
+
+## Rollback
+
+Mỗi commit có một tag riêng trên Docker Hub, nên không cần build lại:
+
+```bash
+cd ~/tutor/TUTOR-UI
+UI_IMAGE=<dockerhub-username>/tutor-ui:<commit-cũ> bash scripts/deploy.sh
+```
+
+`<commit-cũ>` là mã commit đầy đủ (40 ký tự). Lần deploy tiếp theo sẽ đưa VPS về commit mới, nên hãy revert commit lỗi trên `develop`.
+
+## Đọc log khi deploy lỗi
+
+Vào tab Actions → `Deploy` → lần chạy bị lỗi. Phần **Annotations** và **Summary** ở đầu trang cho biết lỗi gì; bấm vào job để xem log đầy đủ.
+
+| Thông báo | Ý nghĩa |
+|---|---|
+| `Chưa khai variable/secret ...` | Thiếu cấu hình trên GitHub. Mọi biến thiếu được liệt kê cùng lúc, trước khi build |
+| `Job ... lỗi ở bước: ...` | `config`, `checkout`, `buildx`, `dockerhub_login`, `build_push`, `ssh_setup` hoặc `remote_deploy` |
+| `Lỗi SSH` | Không kết nối hoặc không đăng nhập được VPS |
+| `Lỗi trên VPS: Lỗi ở bước: ...` | Lệnh trên VPS thất bại ở bước được nêu |
+
+Log chỉ in tên biến, không in giá trị.
+
+## Khi deploy lỗi
+
+| Hiện tượng | Kiểm tra |
+|---|---|
+| `unauthorized` khi push | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` và quyền Write của token |
+| `pull access denied` trên VPS | `docker login` bằng user `deploy` |
+| `Permission denied (publickey)` | `VPS_SSH_KEY`, `authorized_keys`, `VPS_USER` |
+| `Host key verification failed` | `VPS_KNOWN_HOSTS` |
+| `git fetch` bị từ chối | Deploy key trên GitHub |
+| `permission denied ... docker.sock` | User chưa thuộc nhóm `docker` |
+| Web gọi sai API | Variable `NEXT_PUBLIC_API_URL`, sửa xong phải chạy lại `Deploy` |
+| Health check fail | `docker compose logs ui` |
+
+Nếu build hoặc push lỗi, VPS không bị đụng tới. Nếu container mới lỗi, web sẽ ngừng cho tới khi rollback.

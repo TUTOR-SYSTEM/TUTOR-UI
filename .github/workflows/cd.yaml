@@ -1,0 +1,153 @@
+name: Deploy
+
+on:
+  # Chạy sau khi workflow "CI" kết thúc trên develop (tức là sau khi merge PR)
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
+  # Chạy tay ở tab Actions
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/tutor-ui
+
+jobs:
+  docker:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Kiểm tra cấu hình
+        id: config
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_THIRD_SERVICE_URL: ${{ vars.NEXT_PUBLIC_THIRD_SERVICE_URL }}
+          IMAGE_REMOTE_HOSTS: ${{ vars.IMAGE_REMOTE_HOSTS }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          # Chỉ in tên biến, không bao giờ in giá trị
+          missing=0
+          check() {
+            local kind="$1" name
+            shift
+            for name in "$@"; do
+              if [ -n "${!name}" ]; then
+                echo "OK     $kind $name"
+              else
+                echo "::error title=Thiếu cấu hình::Chưa khai $kind $name (Settings → Secrets and variables → Actions)"
+                missing=$((missing + 1))
+              fi
+            done
+          }
+          check variable DOCKERHUB_USERNAME NEXT_PUBLIC_API_URL
+          check secret DOCKERHUB_TOKEN VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS
+          [ -n "$NEXT_PUBLIC_THIRD_SERVICE_URL" ] || echo "::warning::Chưa khai NEXT_PUBLIC_THIRD_SERVICE_URL, dùng http://localhost:4001"
+          [ -n "$IMAGE_REMOTE_HOSTS" ] || echo "::notice::Chưa khai IMAGE_REMOTE_HOSTS, dùng danh sách mặc định"
+          if [ "$missing" -gt 0 ]; then
+            echo "::error::Thiếu $missing biến cấu hình, dừng trước khi build."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        id: checkout
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - uses: docker/setup-buildx-action@v4
+        id: buildx
+
+      - uses: docker/login-action@v4
+        id: dockerhub_login
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        id: build_push
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.DEPLOY_SHA }}
+            ${{ env.IMAGE }}:latest
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
+            NEXT_PUBLIC_THIRD_SERVICE_URL=${{ vars.NEXT_PUBLIC_THIRD_SERVICE_URL || 'http://localhost:4001' }}
+            IMAGE_REMOTE_HOSTS=${{ vars.IMAGE_REMOTE_HOSTS }}
+            GIT_COMMIT=${{ env.DEPLOY_SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Báo bước lỗi
+        if: failure()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          failed=$(jq -r '[to_entries[] | select(.value.outcome == "failure") | .key] | join(", ")' <<<"$STEPS")
+          echo "::error title=Deploy thất bại::Job $GITHUB_JOB lỗi ở bước: ${failed:-không xác định}. Commit $DEPLOY_SHA"
+          echo "### ❌ Job \`$GITHUB_JOB\` lỗi ở bước: ${failed:-không xác định} (commit $DEPLOY_SHA)" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Cấu hình SSH
+        id: ssh_setup
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        id: remote_deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          rc=0
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 \
+            "$VPS_USER@$VPS_HOST" "bash -s -- $DEPLOY_SHA $IMAGE:$DEPLOY_SHA" <<'REMOTE' || rc=$?
+          set -Eeuo pipefail
+          step="chuyển vào thư mục repo"
+          trap 'echo "::error title=Lỗi trên VPS::Lỗi ở bước: $step"' ERR
+          cd ~/tutor/TUTOR-UI
+          step="git fetch (kiểm tra deploy key trên VPS)"
+          git fetch origin
+          step="git checkout $1"
+          git checkout --detach "$1"
+          step="chạy scripts/deploy.sh"
+          CI_LOG=1 UI_IMAGE="$2" bash scripts/deploy.sh
+          REMOTE
+          if [ "$rc" -eq 255 ]; then
+            echo "::error title=Lỗi SSH::Không kết nối được VPS. Kiểm tra VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_KNOWN_HOSTS."
+          fi
+          exit "$rc"
+
+      - name: Báo bước lỗi
+        if: failure()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          failed=$(jq -r '[to_entries[] | select(.value.outcome == "failure") | .key] | join(", ")' <<<"$STEPS")
+          echo "::error title=Deploy thất bại::Job $GITHUB_JOB lỗi ở bước: ${failed:-không xác định}. Commit $DEPLOY_SHA"
+          echo "### ❌ Job \`$GITHUB_JOB\` lỗi ở bước: ${failed:-không xác định} (commit $DEPLOY_SHA)" >> "$GITHUB_STEP_SUMMARY"

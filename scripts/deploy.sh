@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Kéo image từ Docker Hub và chạy lại service `ui` trên VPS.
+#
+# Dùng (trên VPS):  UI_IMAGE=<user>/tutor-ui:<commit> bash scripts/deploy.sh
+# Repo Docker Hub riêng tư thì cần `docker login` trước.
+
+set -Eeuo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+HEALTH_URL="http://localhost:8080/api/health"
+STEP="khởi động"
+
+# CI_LOG=1 (do cd.yaml đặt): in theo dạng GitHub Actions để lỗi hiện ở Annotations
+report() {
+  if [[ -n "${CI_LOG:-}" ]]; then
+    echo "::error title=Lỗi deploy trên VPS::$*"
+  else
+    echo "[LỖI] $*" >&2
+  fi
+}
+
+die() {
+  report "Bước '$STEP': $*"
+  exit 1
+}
+
+log() {
+  STEP="$1"
+  echo "[$(date '+%H:%M:%S')] $STEP"
+}
+
+trap 'rc=$?; report "Bước \"$STEP\" thất bại (exit $rc): $BASH_COMMAND"' ERR
+
+log "Kiểm tra môi trường"
+[[ -n "${UI_IMAGE:-}" ]] || die "Chưa đặt UI_IMAGE (vd user/tutor-ui:latest)."
+export UI_IMAGE
+command -v docker >/dev/null || die "Chưa cài docker."
+command -v curl >/dev/null || die "Chưa cài curl."
+docker compose version >/dev/null 2>&1 || die "Chưa cài docker compose plugin."
+docker info >/dev/null 2>&1 || die "Không gọi được Docker (daemon tắt hoặc user chưa thuộc nhóm docker)."
+
+log "Kéo image $UI_IMAGE (lỗi quyền thì chạy docker login)"
+docker compose pull ui
+
+log "Chạy lại container"
+docker compose up -d --no-build ui
+
+log "Health check $HEALTH_URL"
+if ! curl -fsS --retry 15 --retry-delay 2 --retry-all-errors "$HEALTH_URL"; then
+  echo
+  docker compose logs --tail 50 ui || true
+  die "Web không trả lời, xem log container ở trên."
+fi
+
+echo
+echo "[OK] Deploy xong."
