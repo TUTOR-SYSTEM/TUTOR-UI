@@ -1,6 +1,6 @@
 # Production:  docker compose up -d --build ui
 # Dev (sửa code tự reload):  docker compose --profile dev up --build --watch ui-dev
-#   (luôn chỉ định tên service; `ui` và `ui-dev` cùng dùng cổng 8080 nên không chạy song song)
+#   (luôn chỉ định tên service; `ui` và `ui-dev` cùng dùng cổng 3000 nên không chạy song song)
 services:
   ui:
     build:
@@ -18,7 +18,7 @@ services:
       - path: docker.env
         required: false
     ports:
-      - "8080:3000"
+      - "3000:3000"
     networks:
       tutor_net:
         ipv4_address: 10.0.0.10
@@ -36,7 +36,7 @@ services:
       - path: docker.env
         required: false
     ports:
-      - "8080:3000"
+      - "3000:3000"
     networks:
       tutor_net:
         ipv4_address: 10.0.0.11

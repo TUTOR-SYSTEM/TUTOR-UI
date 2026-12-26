@@ -1,10 +1,8 @@
 name: Deploy
 
 on:
-  # Chạy sau khi workflow "CI" kết thúc trên develop (tức là sau khi merge PR)
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  # Chạy khi có commit mới trên develop (tức là sau khi merge PR)
+  push:
     branches: [develop]
   # Chạy tay ở tab Actions
   workflow_dispatch:
@@ -17,14 +15,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  DEPLOY_SHA: ${{ github.sha }}
   IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/tutor-ui
 
 jobs:
   docker:
-    if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    # Chặn chạy tay từ nhánh khác
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
