@@ -15,7 +15,7 @@ graph LR
   deploy -->|SSH| VPS
 ```
 
-Image được build **trên GitHub Actions** từ `Dockerfile`, VPS không phải build. Image có ba tag: mã commit, version (vd `1.0.0`) và `latest`.
+Image được build **trên GitHub Actions** từ `Dockerfile`, VPS không phải build. Image có hai tag: version (vd `1.0.0`) và `latest`; VPS kéo theo version.
 
 ## Version
 
@@ -118,7 +118,7 @@ SSH dùng cổng 22. Nếu VPS dùng cổng khác, thêm `-p <cổng>` vào lệ
 | `IMAGE` | `<dockerhub-username>/tutor-ui` |
 | `setup-buildx-action` | Bật BuildKit, `Dockerfile` cần cho `RUN --mount` |
 | `login-action` | Đăng nhập Docker Hub bằng token |
-| `build-push-action` | Build image và push ba tag |
+| `build-push-action` | Build image và push hai tag |
 | `cache-from`, `cache-to` | Lưu cache layer trên GitHub để lần build sau nhanh hơn |
 | `needs: docker` | Chỉ deploy khi push image thành công |
 | `concurrency` | Mỗi lúc chỉ một lần deploy, không huỷ lần đang chạy |
@@ -149,14 +149,14 @@ docker exec ui printenv APP_VERSION GIT_COMMIT
 
 ## Rollback
 
-Mỗi commit có một tag riêng trên Docker Hub, nên không cần build lại:
+Mỗi version có một tag riêng trên Docker Hub, nên không cần build lại:
 
 ```bash
 cd ~/tutor/TUTOR-UI   # dùng file của lần deploy gần nhất
-UI_IMAGE=<dockerhub-username>/tutor-ui:<commit-cũ> bash scripts/deploy.sh
+UI_IMAGE=<dockerhub-username>/tutor-ui:<version-cũ> bash scripts/deploy.sh
 ```
 
-`<commit-cũ>` là mã commit đầy đủ (40 ký tự). Lần deploy tiếp theo sẽ đưa VPS về commit mới, nên hãy revert commit lỗi trên `develop`.
+`<version-cũ>` là tag trên Docker Hub, vd `1.0.0` (git tag `v1.0.0` cho biết commit). Bản deploy trước khi có version chỉ có tag mã commit đầy đủ. Lần deploy tiếp theo sẽ đưa VPS về commit mới, nên hãy revert commit lỗi trên `develop`.
 
 ## Đọc log khi deploy lỗi
 
