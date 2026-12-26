@@ -53,12 +53,20 @@ describe("performRefresh", () => {
     expect(useAuthStore.getState().accessToken).toBe("fresh-login");
   });
 
-  it("keeps the session on a network error or 5xx", async () => {
-    postAuthRefresh.mockRejectedValue(httpError(undefined));
-    await expect(performRefresh()).resolves.toBe("failed");
-    expect(useAuthStore.getState().accessToken).toBe("old-a");
+  it.each([403, 404, 429, 500, 503])("ends the session when the server answers %i", async (status) => {
+    postAuthRefresh.mockRejectedValue(httpError(status));
 
-    postAuthRefresh.mockRejectedValue(httpError(503));
+    await expect(performRefresh()).resolves.toBe("rejected");
+    expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
+  it("ends the session on an invalid refresh response", async () => {
+    postAuthRefresh.mockRejectedValue(new Error("Invalid refresh response"));
+    await expect(performRefresh()).resolves.toBe("rejected");
+  });
+
+  it("keeps the session on a network error", async () => {
+    postAuthRefresh.mockRejectedValue(httpError(undefined));
     await expect(performRefresh()).resolves.toBe("failed");
     expect(useAuthStore.getState().accessToken).toBe("old-a");
   });
@@ -105,7 +113,7 @@ describe("restoreSession", () => {
   afterEach(() => vi.useRealTimers());
 
   it("retries a temporary failure and restores the session", async () => {
-    postAuthRefresh.mockRejectedValueOnce(httpError(429)).mockResolvedValue({ accessToken: "a" });
+    postAuthRefresh.mockRejectedValueOnce(httpError(undefined)).mockResolvedValue({ accessToken: "a" });
     const done = restoreSession();
     await vi.runAllTimersAsync();
     await done;

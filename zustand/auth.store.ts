@@ -24,7 +24,7 @@ export type AuthState = {
   mustChangePasswordRequired: boolean;
   /** Đang thử khôi phục phiên bằng refresh cookie lúc mở trang. Không persist. */
   sessionRestoring: boolean;
-  /** Chưa khôi phục được phiên vì lỗi tạm thời (mạng, 429, 5xx); phiên có thể vẫn còn. Không persist. */
+  /** Chưa khôi phục được phiên vì lỗi mạng/timeout; phiên có thể vẫn còn. Không persist. */
   sessionRestoreFailed: boolean;
 };
 
