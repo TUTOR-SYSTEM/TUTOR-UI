@@ -430,7 +430,7 @@ const vi: StudentsDictionary = {
     tutorRequired: "Vui lòng chọn gia sư quản lý",
     parentContactRequired: "Nhập SĐT hoặc email phụ huynh",
     passwordTooShort: "Mật khẩu tối thiểu 8 ký tự",
-    passwordTooLong: "Mật khẩu tối đa 100 ký tự",
+    passwordTooLong: "Mật khẩu tối đa 72 ký tự (ít hơn nếu có chữ có dấu)",
     passwordComplexity: "Mật khẩu cần có chữ thường, chữ hoa, số và ký tự đặc biệt",
   },
   addDialog: {
@@ -719,7 +719,7 @@ const en: StudentsDictionary = {
     tutorRequired: "Please select a managing tutor",
     parentContactRequired: "Enter a parent phone or email",
     passwordTooShort: "Password must be at least 8 characters",
-    passwordTooLong: "Password must be at most 100 characters",
+    passwordTooLong: "Password must be at most 72 characters (fewer with accented letters)",
     passwordComplexity: "Password needs lowercase, uppercase, a number and a special character",
   },
   addDialog: {

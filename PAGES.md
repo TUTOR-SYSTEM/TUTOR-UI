@@ -184,9 +184,9 @@ Service Hook → useGet/usePost/... → axiosInstance → API
 | ------------------ | ---- | ---------------------------------------------- | -------------------------------------- |
 | `/login`           | —    | `POST /auth/login`                             | Body: `{ email, password }`            |
 | `/register`        | —    | `POST /auth/register`                          | Body: `{ email, password, name, ... }` |
-| `/forgot-password` | —    | `POST /auth/forgot-password`                   | Body: `{ email }`                      |
-| `/reset-password`  | —    | `POST /auth/reset-password`                    | Body: `{ token, password }`            |
-| `/verify-otp`      | —    | `POST /auth/verify-otp`                        | Body: `{ email, otp }`                 |
+| `/forgot-password` | —    | `POST /auth/forgot-password`                   | Body: `{ email }` / `{ key }` → `{ key }` |
+| `/reset-password`  | —    | `POST /auth/reset-password`                    | Body: `{ key, otp, password, confirmPassword }` |
+| `/verify-otp`      | —    | `POST /auth/verify-otp`                        | Body: `{ key, otp }`                   |
 | `/oauth/callback`  | —    | `GET /auth/oauth/{provider}/callback?code=...` | Query: `code` from URL                 |
 
 

@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const postAuthRefresh = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/axios/auth-refresh", () => ({ postAuthRefresh }));
 
-import { performRefresh, refreshAccessTokenViaStore } from "@/lib/axios/refresh-access-token";
+import { performRefresh, refreshAccessTokenViaStore, restoreSession } from "@/lib/axios/refresh-access-token";
 import { useAuthStore } from "@/zustand/auth.store";
 
 const initial = useAuthStore.getState();
@@ -37,6 +37,22 @@ describe("performRefresh", () => {
     expect(useAuthStore.getState().accessToken).toBeNull();
   });
 
+  it.each([
+    ["rejected (401)", () => Promise.reject(httpError(401))],
+    ["successful", () => Promise.resolve({ accessToken: "stale" })],
+  ])("keeps a sign-in made while a %s refresh was pending", async (_name, settle) => {
+    useAuthStore.setState({ accessToken: null }, false);
+    let release!: () => void;
+    postAuthRefresh.mockReturnValue(new Promise<void>((r) => (release = r)).then(settle));
+
+    const done = performRefresh();
+    useAuthStore.getState().startSession("fresh-login");
+    release();
+
+    await expect(done).resolves.toBe("refreshed");
+    expect(useAuthStore.getState().accessToken).toBe("fresh-login");
+  });
+
   it("keeps the session on a network error or 5xx", async () => {
     postAuthRefresh.mockRejectedValue(httpError(undefined));
     await expect(performRefresh()).resolves.toBe("failed");
@@ -45,6 +61,72 @@ describe("performRefresh", () => {
     postAuthRefresh.mockRejectedValue(httpError(503));
     await expect(performRefresh()).resolves.toBe("failed");
     expect(useAuthStore.getState().accessToken).toBe("old-a");
+  });
+});
+
+describe("performRefresh when another tab signed in as someone else", () => {
+  const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`;
+  const assign = vi.fn();
+
+  beforeEach(() => {
+    postAuthRefresh.mockReset();
+    assign.mockReset();
+    vi.stubGlobal("location", { ...window.location, assign });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("drops the old profile and reloads instead of mixing two accounts", async () => {
+    useAuthStore.setState({ ...initial, accessToken: tokenOf("A"), user: { id: "A" } as never }, false);
+    postAuthRefresh.mockResolvedValue({ accessToken: tokenOf("B") });
+
+    await expect(performRefresh()).resolves.toBe("switched");
+
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(assign).toHaveBeenCalledWith("/");
+  });
+
+  it("keeps the profile when the account is the same", async () => {
+    useAuthStore.setState({ ...initial, accessToken: tokenOf("A"), user: { id: "A" } as never }, false);
+    postAuthRefresh.mockResolvedValue({ accessToken: tokenOf("A") });
+
+    await expect(performRefresh()).resolves.toBe("refreshed");
+    expect(useAuthStore.getState().user).toEqual({ id: "A" });
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("restoreSession", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    postAuthRefresh.mockReset();
+    useAuthStore.setState({ ...initial, accessToken: null }, false);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("retries a temporary failure and restores the session", async () => {
+    postAuthRefresh.mockRejectedValueOnce(httpError(429)).mockResolvedValue({ accessToken: "a" });
+    const done = restoreSession();
+    await vi.runAllTimersAsync();
+    await done;
+    const state = useAuthStore.getState();
+    expect([state.accessToken, state.sessionRestoring, state.sessionRestoreFailed]).toEqual(["a", false, false]);
+  });
+
+  it("reports a failure, not a sign-out, when the server stays unreachable", async () => {
+    postAuthRefresh.mockRejectedValue(httpError(undefined));
+    const done = restoreSession();
+    await vi.runAllTimersAsync();
+    await done;
+    expect(postAuthRefresh).toHaveBeenCalledTimes(3);
+    expect(useAuthStore.getState().sessionRestoreFailed).toBe(true);
+  });
+
+  it("does not retry when there is no session", async () => {
+    postAuthRefresh.mockRejectedValue(httpError(401));
+    await restoreSession();
+    expect(postAuthRefresh).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().sessionRestoreFailed).toBe(false);
   });
 });
 

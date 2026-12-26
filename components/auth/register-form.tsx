@@ -16,7 +16,7 @@ import {
 } from "./auth-ui";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { handleFormApiError } from "@/lib/axios/form-error";
-import { startFacebookOAuth, startGoogleOAuth } from "@/lib/oauth";
+import { startGoogleOAuth } from "@/lib/oauth";
 import { useAuthActions } from "@/lib/services/auth.service";
 import { newPasswordError } from "@/lib/auth/password-policy";
 
@@ -30,7 +30,7 @@ export type RegisterFormValues = {
 
 export function RegisterForm() {
   const router = useRouter();
-  const { register: t, shared } = useAuthCopy();
+  const { register: t, shared, language } = useAuthCopy();
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -54,7 +54,7 @@ export function RegisterForm() {
 
     const passwordError = newPasswordError(values.password, {
       tooShort: shared.passwordTooShort,
-      tooLong: shared.passwordTooLong,
+      tooLong: shared.newPasswordTooLong,
       complexity: shared.passwordComplexity,
     });
     if (passwordError) {
@@ -71,8 +71,8 @@ export function RegisterForm() {
 
     registerMutation.mutate(
       {
-        firstName: values.firstName,
-        lastName: values.lastName,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
         email: values.email.trim(),
         password: values.password,
       },
@@ -92,6 +92,24 @@ export function RegisterForm() {
     );
   }
 
+  const firstNameField = {
+    name: "firstName",
+    label: t.firstNameLabel,
+    placeholder: t.firstNamePlaceholder,
+    autoComplete: "given-name",
+  } as const;
+  const lastNameField = {
+    name: "lastName",
+    label: t.lastNameLabel,
+    placeholder: t.lastNamePlaceholder,
+    autoComplete: "family-name",
+  } as const;
+  // Tiếng Việt: Họ trước, Tên sau (cùng quy tắc với `formatPersonName`).
+  const nameFields =
+    language === "vi"
+      ? [lastNameField, firstNameField]
+      : [firstNameField, lastNameField];
+
   const rootError = form.formState.errors.root?.serverError?.message;
 
   return (
@@ -104,24 +122,18 @@ export function RegisterForm() {
 
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3">
-          <AuthTextField
-            id="firstName"
-            label={t.firstNameLabel}
-            autoComplete="given-name"
-            placeholder={t.firstNamePlaceholder}
-            icon={<User className="size-4" aria-hidden />}
-            error={form.formState.errors.firstName?.message}
-            {...form.register("firstName")}
-          />
-
-          <AuthTextField
-            id="lastName"
-            label={t.lastNameLabel}
-            autoComplete="family-name"
-            placeholder={t.lastNamePlaceholder}
-            error={form.formState.errors.lastName?.message}
-            {...form.register("lastName")}
-          />
+          {nameFields.map((field, index) => (
+            <AuthTextField
+              key={field.name}
+              id={field.name}
+              label={field.label}
+              autoComplete={field.autoComplete}
+              placeholder={field.placeholder}
+              icon={index === 0 ? <User className="size-4" aria-hidden /> : undefined}
+              error={form.formState.errors[field.name]?.message}
+              {...form.register(field.name)}
+            />
+          ))}
         </div>
 
         <AuthTextField
@@ -206,10 +218,7 @@ export function RegisterForm() {
       </form>
 
       <AuthDivider />
-      <AuthOAuthRow
-        onGoogle={startGoogleOAuth}
-        onFacebook={startFacebookOAuth}
-      />
+      <AuthOAuthRow onGoogle={startGoogleOAuth} />
 
       <p className="text-center text-sm text-muted-foreground">
         {t.haveAccount}{" "}

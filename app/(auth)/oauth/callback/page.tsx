@@ -13,7 +13,7 @@ export default function OAuthCallbackPage() {
     <AuthScreen>
       <Suspense
         fallback={
-          <div className="relative z-10 h-72 w-full max-w-[26.5rem] animate-pulse rounded-3xl bg-white/90 shadow-2xl shadow-emerald-950/40" />
+          <div className="relative z-10 h-72 w-full max-w-[26.5rem] animate-pulse rounded-3xl bg-card/90 shadow-lg" />
         }
       >
         <OAuthCallback />

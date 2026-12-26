@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { useAuth } from "@/hooks";
 
@@ -11,15 +11,18 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { isAuthenticated } = useAuth();
+  // Người đang đăng nhập mở link xác minh trong email vẫn phải thấy kết quả.
+  const redirectHome = isAuthenticated && pathname !== "/verify-email";
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (redirectHome) {
       router.replace("/");
     }
-  }, [isAuthenticated, router]);
+  }, [redirectHome, router]);
 
-  if (isAuthenticated) return null;
+  if (redirectHome) return null;
 
   return <>{children}</>;
 }

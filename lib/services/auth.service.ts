@@ -11,6 +11,10 @@ import type {
   ResetPasswordResponse,
   VerifyEmailPayload,
   VerifyEmailResponse,
+  VerifyResetOtpPayload,
+  VerifyResetOtpResponse,
+  ResendVerifyEmailPayload,
+  ResendVerifyEmailResponse,
   SetupParentPasswordPayload,
   SetupParentPasswordResponse,
   LogoutResponse,
@@ -29,12 +33,19 @@ export function useAuthActions() {
   const forgotPassword = usePost<ForgotPasswordResponse, ForgotPasswordPayload>(
     "/auth/forgot-password",
   );
+  const verifyResetOtp = usePost<VerifyResetOtpResponse, VerifyResetOtpPayload>(
+    "/auth/verify-otp",
+  );
   const resetPassword = usePost<ResetPasswordResponse, ResetPasswordPayload>(
     "/auth/reset-password",
   );
   const verifyEmail = usePost<VerifyEmailResponse, VerifyEmailPayload>(
     "/auth/verify-email",
   );
+  const resendVerifyEmail = usePost<
+    ResendVerifyEmailResponse,
+    ResendVerifyEmailPayload
+  >("/auth/resend-verify-email");
   const setupParentPassword = usePost<
     SetupParentPasswordResponse,
     SetupParentPasswordPayload
@@ -47,8 +58,10 @@ export function useAuthActions() {
     login,
     register,
     forgotPassword,
+    verifyResetOtp,
     resetPassword,
     verifyEmail,
+    resendVerifyEmail,
     setupParentPassword,
     logout,
   };

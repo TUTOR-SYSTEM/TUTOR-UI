@@ -5,6 +5,7 @@ import {
   refreshAccessTokenViaStore,
   type RefreshOutcome,
 } from "@/lib/axios/refresh-access-token";
+import { isDifferentAccount } from "@/lib/auth/jwt-payload";
 import { API_BASE_URL } from "@/lib/config";
 import { useAuthStore } from "@/zustand/auth.store";
 import { useLocaleStore } from "@/zustand/locale.store";
@@ -89,6 +90,8 @@ export const shouldSkip401Refresh = (
     key.includes("/auth/forgot-password") ||
     key.includes("/auth/reset-password") ||
     key.includes("/auth/verify-email") ||
+    key.includes("/auth/verify-otp") ||
+    key.includes("/auth/resend-verify-email") ||
     // Sai mật khẩu hiện tại: BE trả 401 nhưng phiên vẫn hợp lệ — không refresh/đăng xuất.
     key.includes("/users/change-password")
   );
@@ -191,13 +194,18 @@ axiosInstance.interceptors.response.use(
           ),
         );
       }
-      if (outcome === "failed") {
+      if (outcome === "failed" || outcome === "switched") {
         // Lỗi tạm thời (mạng/5xx/timeout): giữ nguyên phiên để lần gọi sau refresh lại,
-        // chỉ reject request hiện tại — không đăng xuất người dùng.
+        // chỉ reject request hiện tại — không đăng xuất người dùng. `switched`: trang đang tải lại
+        // theo tài khoản mới.
         return Promise.reject(toApiError(error));
       }
 
       const token = useAuthStore.getState().accessToken;
+      // Request do tài khoản cũ gửi: không được chạy lại dưới tài khoản khác.
+      if (isDifferentAccount(bearerOf(config.headers?.Authorization), token)) {
+        return Promise.reject(toApiError(error));
+      }
       config._retry401 = true;
       config.headers = config.headers ?? {};
       config.headers.Authorization = token ? `Bearer ${token}` : undefined;

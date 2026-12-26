@@ -41,12 +41,21 @@ export type RegisterResponse = {
 /** `POST /auth/logout` (cần access token). Gateway xóa cookie refresh và session phía server. */
 export type LogoutResponse = { message: string };
 
-export type ForgotPasswordPayload = { email: string };
-export type ForgotPasswordResponse = { ok: boolean };
+/** Lần đầu gửi `email`; gửi lại mã thì dùng `key` mà BE đã trả về. */
+export type ForgotPasswordPayload = { email: string } | { key: string };
+/** `key`: mã ngẫu nhiên của yêu cầu đặt lại, đưa lên URL thay cho email. */
+export type ForgotPasswordResponse = { ok: boolean; key: string };
 
-/** `POST /auth/reset-password`: the 6-digit code from the reset email, bound to its address. */
+export type ResendVerifyEmailPayload = { email: string };
+export type ResendVerifyEmailResponse = { ok: boolean };
+
+/** `POST /auth/verify-otp`: kiểm tra mã, không tiêu mã (mã được dùng ở bước reset-password). */
+export type VerifyResetOtpPayload = { key: string; otp: string };
+export type VerifyResetOtpResponse = { ok: boolean };
+
+/** `POST /auth/reset-password`: the 6-digit code from the reset email, bound to the request `key`. */
 export type ResetPasswordPayload = {
-  email: string;
+  key: string;
   otp: string;
   password: string;
   confirmPassword: string;

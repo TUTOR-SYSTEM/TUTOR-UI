@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label.ui";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { FacebookBrandIcon, GoogleBrandIcon } from "./oauth-brand-icons";
 import { LanguageToggle } from "./language-toggle";
+import { ThemeToggle } from "./theme-toggle";
 
 function AuthHeroPanel() {
   const { hero } = useAuthCopy();
@@ -43,7 +44,7 @@ function AuthHeroPanel() {
 
       {/* Logo */}
       <div className="relative z-10 flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-white dark:bg-card font-black text-lg text-[#0d3d2f]">
+        <div className="flex size-10 items-center justify-center rounded-xl bg-white font-black text-lg text-[#0d3d2f]">
           G
         </div>
         <div>
@@ -126,9 +127,12 @@ export function AuthScreen({ children, topRight }: AuthScreenProps) {
       {/* Right form panel */}
       <div className="flex flex-1 flex-col bg-surface-container-low dark:bg-background">
         {/* Top bar */}
-        <div className="flex min-h-[64px] items-center justify-between px-8 py-4">
-          <LanguageToggle />
-          <div>{topRight}</div>
+        <div className="flex min-h-[64px] items-center justify-between gap-3 px-4 py-4 sm:px-8">
+          <div className="flex shrink-0 items-center gap-2">
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
+          <div className="text-right">{topRight}</div>
         </div>
 
         {/* Centered form area */}
@@ -399,15 +403,18 @@ export function AuthOAuthRow({ onGoogle, onFacebook }: { onGoogle?: () => void; 
         {shared.google}
       </Button>
 
-      <Button
-        type="button"
-        variant="outline"
-        onClick={onFacebook}
-        className="h-12! flex-1 gap-2 rounded-xl border-input bg-white text-sm font-medium text-foreground hover:bg-muted dark:bg-card"
-      >
-        <FacebookBrandIcon className="size-5" />
-        {shared.facebook}
-      </Button>
+      {/* Gateway đang tắt đăng nhập Facebook: chỉ hiện nút khi trang truyền `onFacebook`. */}
+      {onFacebook ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onFacebook}
+          className="h-12! flex-1 gap-2 rounded-xl border-input bg-white text-sm font-medium text-foreground hover:bg-muted dark:bg-card"
+        >
+          <FacebookBrandIcon className="size-5" />
+          {shared.facebook}
+        </Button>
+      ) : null}
     </div>
   );
 }

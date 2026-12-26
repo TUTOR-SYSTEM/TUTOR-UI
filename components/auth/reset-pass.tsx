@@ -5,14 +5,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock } from "lucide-react";
 
 import { Button } from "@/components/ui/button.ui";
+import { getErrorMessage } from "@/lib/axios/api-error";
 import { handleFormApiError } from "@/lib/axios/form-error";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { useAuthActions } from "@/lib/services/auth.service";
 import { newPasswordError } from "@/lib/auth/password-policy";
-import { clearResetSession, readResetSession } from "@/lib/auth/reset-session";
+import {
+  clearResetSession,
+  readResetSession,
+  saveResetSession,
+  verifyOtpUrl,
+} from "@/lib/auth/reset-session";
 import type { ResetSession } from "@/lib/auth/reset-session";
 import { isOtpError } from "@/lib/auth/otp";
 import { AuthSubmitButton, AuthTextField } from "./auth-ui";
@@ -22,12 +29,14 @@ type ResetPasswordFormValues = {
   confirmPassword: string;
 };
 
-/** Bước 2: đặt mật khẩu mới. Email + mã OTP lấy từ bước /verify-otp (sessionStorage). */
+/** Bước 2: đặt mật khẩu mới. `key` + mã OTP lấy từ bước /verify-otp (sessionStorage). */
 export const ResetPass = () => {
   const router = useRouter();
   const { resetPassword: t, shared } = useAuthCopy();
 
-  const [session, setSession] = useState<ResetSession | null>(null);
+  const [session, setSession] = useState<Required<
+    Pick<ResetSession, "key" | "otp">
+  > | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [done, setDone] = useState(false);
@@ -40,12 +49,12 @@ export const ResetPass = () => {
 
   useEffect(() => {
     const stored = readResetSession();
-    if (!stored) {
-      router.replace("/verify-otp");
+    if (!stored?.otp) {
+      router.replace(stored ? verifyOtpUrl(stored.key) : "/forgot-password");
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSession(stored);
+    setSession({ key: stored.key, otp: stored.otp });
   }, [router]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -58,7 +67,7 @@ export const ResetPass = () => {
 
     const passwordError = newPasswordError(values.password, {
       tooShort: shared.passwordTooShort,
-      tooLong: shared.passwordTooLong,
+      tooLong: shared.newPasswordTooLong,
       complexity: shared.passwordComplexity,
     });
     if (passwordError) {
@@ -73,7 +82,7 @@ export const ResetPass = () => {
 
     resetMutation.mutate(
       {
-        email: session.email,
+        key: session.key,
         otp: session.otp,
         password: values.password,
         confirmPassword: values.confirmPassword,
@@ -86,10 +95,13 @@ export const ResetPass = () => {
         onError: (error) => {
           // Mã sai/hết hạn: quay lại bước nhập mã.
           if (isOtpError(error)) {
-            clearResetSession();
-            router.replace(
-              `/verify-otp?email=${encodeURIComponent(session.email)}`,
-            );
+            toast.error(getErrorMessage(error, t.errorFallback));
+            saveResetSession({
+              ...readResetSession(),
+              key: session.key,
+              otp: undefined,
+            });
+            router.replace(verifyOtpUrl(session.key));
             return;
           }
           handleFormApiError<ResetPasswordFormValues>(

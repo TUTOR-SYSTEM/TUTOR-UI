@@ -24,6 +24,8 @@ export type AuthState = {
   mustChangePasswordRequired: boolean;
   /** Đang thử khôi phục phiên bằng refresh cookie lúc mở trang. Không persist. */
   sessionRestoring: boolean;
+  /** Chưa khôi phục được phiên vì lỗi tạm thời (mạng, 429, 5xx); phiên có thể vẫn còn. Không persist. */
+  sessionRestoreFailed: boolean;
 };
 
 export type AuthActions = {
@@ -36,6 +38,7 @@ export type AuthActions = {
   setSessionChecked: (checked: boolean) => void;
   setMustChangePasswordRequired: (required: boolean) => void;
   setSessionRestoring: (restoring: boolean) => void;
+  setSessionRestoreFailed: (failed: boolean) => void;
   clearAuth: () => void;
 };
 
@@ -45,6 +48,7 @@ const initialState: AuthState = {
   sessionChecked: false,
   mustChangePasswordRequired: false,
   sessionRestoring: true,
+  sessionRestoreFailed: false,
 };
 
 export const useAuthStore = create<AuthState & AuthActions>()(
@@ -76,6 +80,9 @@ export const useAuthStore = create<AuthState & AuthActions>()(
 
         setSessionRestoring: (sessionRestoring) =>
           set({ sessionRestoring }, false, "auth/setSessionRestoring"),
+
+        setSessionRestoreFailed: (sessionRestoreFailed) =>
+          set({ sessionRestoreFailed }, false, "auth/setSessionRestoreFailed"),
 
         clearAuth: () => {
           // Xóa token còn sót trong localStorage (bản persist cũ có access token).

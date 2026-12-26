@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { ArrowLeft, Mail, MailCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button.ui";
-import { handleFormApiError } from "@/lib/axios/form-error";
-import { getErrorMessage } from "@/lib/axios/api-error";
+import { showFormApiError } from "@/lib/axios/form-error";
+import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
+import { useResendResetCode } from "@/hooks/useResendResetCode.hook";
 import { useAuthActions } from "@/lib/services/auth.service";
-import { OTP_RESEND_COOLDOWN_SECONDS } from "@/lib/auth/otp";
+import { saveResetSession, verifyOtpUrl } from "@/lib/auth/reset-session";
+import type { ForgotPasswordResponse } from "@/types/auth.types";
 import { AuthSubmitButton, AuthTextField } from "./auth-ui";
 
 type ForgotPasswordFormValues = {
@@ -19,16 +23,11 @@ type ForgotPasswordFormValues = {
 };
 
 const ForgotPass = () => {
+  const router = useRouter();
   const { forgotPassword: t, shared } = useAuthCopy();
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [resendError, setResendError] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(0);
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
+  const [sentTo, setSentTo] = useState<{ email: string; key: string } | null>(
+    null,
+  );
 
   const form = useForm<ForgotPasswordFormValues>({
     defaultValues: { email: "" },
@@ -37,27 +36,29 @@ const ForgotPass = () => {
   const { forgotPassword: forgotPasswordMutation } = useAuthActions();
 
   const mutateOptions = {
-    onSuccess: () => {
-      setSentTo(form.getValues("email").trim());
+    onSuccess: (raw: unknown) => {
+      const { key } = unwrapApiData<ForgotPasswordResponse>(raw);
+      if (!key) {
+        toast.error(t.errorFallback);
+        return;
+      }
+      const email = form.getValues("email").trim();
+      saveResetSession({ key, email, sentAt: Date.now() });
+      setSentTo({ email, key });
+      toast.success(t.sentToast);
     },
     onError: (error: Error) => {
-      handleFormApiError<ForgotPasswordFormValues>(
-        error,
-        form.setError,
-        t.errorFallback,
-      );
+      showFormApiError<ForgotPasswordFormValues>(error, form.setError, ["email"], t.errorFallback);
     },
   };
 
-  const resendOptions = {
-    onSuccess: () => {
-      setResendError(null);
-      setCooldown(OTP_RESEND_COOLDOWN_SECONDS);
-    },
-    onError: (error: Error) => {
-      setResendError(getErrorMessage(error, t.errorFallback));
-    },
-  };
+  // Gửi lại xong thì sang thẳng bước nhập mã, vì mã trong email trước không còn dùng được.
+  const { resend, cooldown, isPending: resending } = useResendResetCode({
+    key: sentTo?.key ?? "",
+    copy: { success: t.resentToast, error: t.resendErrorFallback },
+    onResent: (key) => router.push(verifyOtpUrl(key)),
+    onExpired: () => setSentTo(null),
+  });
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -68,8 +69,6 @@ const ForgotPass = () => {
       mutateOptions,
     );
   };
-
-  const rootError = form.formState.errors.root?.serverError?.message;
 
   if (sentTo) {
     return (
@@ -90,12 +89,12 @@ const ForgotPass = () => {
 
         <p className="rounded-xl bg-muted px-4 py-3 text-center text-sm text-muted-foreground">
           {t.sentMessagePrefix}{" "}
-          <span className="font-semibold text-foreground">{sentTo}</span>.{" "}
+          <span className="font-semibold text-foreground">{sentTo.email}</span>.{" "}
           {t.sentMessageSuffix}
         </p>
 
         <Link
-          href={`/verify-otp?email=${encodeURIComponent(sentTo)}`}
+          href={verifyOtpUrl(sentTo.key)}
           className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-md transition hover:bg-primary-hover"
         >
           {t.enterCode}
@@ -105,22 +104,14 @@ const ForgotPass = () => {
           <Button
             type="button"
             variant="link"
-            onClick={() => {
-              setResendError(null);
-              forgotPasswordMutation.mutate({ email: sentTo }, resendOptions);
-            }}
-            disabled={forgotPasswordMutation.isPending || cooldown > 0}
+            onClick={resend}
+            disabled={resending || cooldown > 0}
             className="h-auto! w-full! text-center text-sm font-medium text-primary transition-colors hover:text-primary-hover hover:no-underline disabled:opacity-60"
           >
             {cooldown > 0
               ? t.resendIn.replace("{s}", String(cooldown))
               : t.resend}
           </Button>
-          {resendError ? (
-            <p className="text-center text-xs text-destructive">
-              {resendError}
-            </p>
-          ) : null}
         </div>
 
         <Link
@@ -165,10 +156,6 @@ const ForgotPass = () => {
         >
           {t.submit}
         </AuthSubmitButton>
-
-        {rootError ? (
-          <p className="text-center text-xs text-red-500">{rootError}</p>
-        ) : null}
       </form>
 
       <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">

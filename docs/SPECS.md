@@ -257,8 +257,9 @@ Route vào được nhưng không có trong menu: `/sessions`, `/fees`.
 | Đăng nhập (email hoặc mã người dùng `userCode`), Google, Facebook | `/login` | `POST /auth/login` hoặc `POST /auth/login/user-code`; `GET {API}/auth/google`, `/auth/facebook` |
 | Đăng ký (BE gửi mail xác thực) | `/register` | `POST /auth/register` |
 | Xác thực email | `/verify-email` | `POST /auth/verify-email` |
+| Gửi lại email xác thực | `/verify-email` (khi liên kết lỗi hoặc thiếu mã) | `POST /auth/resend-verify-email` |
 | Quên mật khẩu → OTP 6 số qua mail | `/forgot-password` | `POST /auth/forgot-password` |
-| Nhập OTP (chỉ lưu tạm phía client) | `/verify-otp` | — |
+| Nhập OTP (BE kiểm mã, không tiêu mã) | `/verify-otp` | `POST /auth/verify-otp` |
 | Đặt lại mật khẩu | `/reset-password` | `POST /auth/reset-password` |
 | Callback OAuth (token qua URL fragment, chống CSRF bằng `consumeOAuthAttempt`) | `/oauth/callback` | — |
 | Làm mới phiên (refresh token là cookie httpOnly) | — | `POST /auth/refresh` |
@@ -298,7 +299,7 @@ Route vào được nhưng không có trong menu: `/sessions`, `/fees`.
 
 | Nhóm | Endpoint |
 |---|---|
-| Auth | `/auth/login`, `/auth/login/user-code`, `/auth/register`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/refresh`, `/auth/logout`, `/auth/google`, `/auth/facebook` |
+| Auth | `/auth/login`, `/auth/login/user-code`, `/auth/register`, `/auth/verify-email`, `/auth/resend-verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/refresh`, `/auth/logout`, `/auth/google`, `/auth/facebook` |
 | User | `/users` (GET/POST/PUT/DELETE), `/users/:id`, `/users/:id/status`, `/users/detail-user`, `/users/change-password`, `/users/get-by-field`, `/users/grades` ⚠️ |
 | Admin | `/admin/tutors`, `/admin/parents` (+ `/:id`, `/:id/password`). `/admin/students` không còn dùng ở FE (dùng `/students`) |
 | Học sinh | `/students` (+ `/:id`, `/:id/password`, `/parents`, `/get-student-code`, `/my-children`) |

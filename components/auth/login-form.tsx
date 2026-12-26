@@ -21,12 +21,10 @@ import { Button } from "@/components/ui/button.ui";
 import { useAuth } from "@/components/providers/auth.provider";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
-import { getErrorMessage } from "@/lib/axios/api-error";
-import { handleFormApiError } from "@/lib/axios/form-error";
+import { showFormApiError } from "@/lib/axios/form-error";
 import { useAuthActions } from "@/lib/services/auth.service";
-import { ApiError } from "@/types";
 import { loginPasswordError } from "@/lib/auth/password-policy";
-import { startFacebookOAuth, startGoogleOAuth } from "@/lib/oauth";
+import { startGoogleOAuth } from "@/lib/oauth";
 import {
   AuthTextField,
   AuthSubmitButton,
@@ -95,12 +93,9 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
   };
 
   const handleLoginError = (error: unknown) => {
-    // 422 có thể trỏ tới field không render (vd BE trả `userCode` cho đăng nhập học sinh/phụ huynh),
-    // nên luôn toast để người dùng thấy lỗi; `handleFormApiError` chỉ map field, không toast 422.
-    if (error instanceof ApiError && error.statusCode === 422) {
-      handleFormApiError<LoginFormValues>(error, form.setError, t.errorFallback);
-    }
-    toast.error(getErrorMessage(error, t.errorFallback));
+    // Mỗi lỗi chỉ báo một nơi: field đang hiển thị thì báo dưới ô nhập, còn lại (vd `userCode`) thì toast.
+    const fields = role === "tutor" ? ["email", "password"] : ["password"];
+    showFormApiError<LoginFormValues>(error, form.setError, fields, t.errorFallback);
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -133,24 +128,28 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
       return;
     }
 
-    // Học sinh / Phụ huynh: chấp nhận cả mã người dùng lẫn email (nếu có).
+    // Phụ huynh chỉ đăng nhập bằng mã. Học sinh tự đăng ký không có mã nên dùng được cả email.
     const identifier = values.identifier?.trim() ?? "";
     if (!identifier) {
       form.setError("identifier", { message: shared.requiredField });
       return;
     }
     if (identifier.includes("@")) {
-      loginMutation.mutate({ email: identifier, password }, mutateOptions);
-    } else {
-      loginMutation.mutate(
-        {
-          userCode: identifier,
-          password,
-          role: role === "student" ? "STUDENT" : "PARENT",
-        },
-        mutateOptions,
-      );
+      if (role === "student") {
+        loginMutation.mutate({ email: identifier, password }, mutateOptions);
+        return;
+      }
+      form.setError("identifier", { message: t.identifierEmailNotAllowed });
+      return;
     }
+    loginMutation.mutate(
+      {
+        userCode: identifier,
+        password,
+        role: role === "student" ? "STUDENT" : "PARENT",
+      },
+      mutateOptions,
+    );
   };
 
   const activeRole = roles.find((r) => r.key === role)!;
@@ -173,7 +172,10 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
               key={r.key}
               type="button"
               variant="ghost"
-              onClick={() => setRole(r.key)}
+              onClick={() => {
+                setRole(r.key);
+                form.clearErrors();
+              }}
               className={cn(
                 "h-auto! flex-1 flex-col items-center gap-1 rounded-xl px-2.5 py-2.5 text-xs font-medium transition hover:bg-transparent!",
                 active
@@ -204,15 +206,14 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
         ) : (
           <AuthTextField
             id="identifier"
-            label={t.identifierLabel}
+            label={role === "student" ? t.studentIdentifierLabel : t.identifierLabel}
             type="text"
             autoComplete="username"
-            placeholder={t.identifierPlaceholder}
-            icon={<activeRole.icon className="size-4" />}
-            error={
-              form.formState.errors.identifier?.message ??
-              form.formState.errors.email?.message
+            placeholder={
+              role === "student" ? t.studentIdentifierPlaceholder : t.identifierPlaceholder
             }
+            icon={<activeRole.icon className="size-4" />}
+            error={form.formState.errors.identifier?.message}
             {...form.register("identifier")}
           />
         )}
@@ -258,19 +259,10 @@ export const LoginForm = ({ className, ...props }: ComponentProps<"div">) => {
         <AuthSubmitButton pending={loginMutation.isPending}>
           {t.submit}
         </AuthSubmitButton>
-
-        {form.formState.errors.root?.serverError?.message ? (
-          <p className="text-center text-xs text-red-500">
-            {form.formState.errors.root.serverError.message}
-          </p>
-        ) : null}
       </form>
 
       <AuthDivider />
-      <AuthOAuthRow
-        onGoogle={startGoogleOAuth}
-        onFacebook={startFacebookOAuth}
-      />
+      <AuthOAuthRow onGoogle={startGoogleOAuth} />
     </div>
   );
 };

@@ -18,3 +18,14 @@ export function decodeJwtPayload<T>(token: string | null): T | null {
     return null;
   }
 }
+
+/** `sub` (id tài khoản) trong access token, hoặc `null` khi không đọc được. */
+export const tokenSubject = (token: string | null): string | null =>
+  decodeJwtPayload<{ sub?: string }>(token)?.sub ?? null;
+
+/** `true` khi đọc được cả hai token và chúng thuộc hai tài khoản khác nhau. */
+export function isDifferentAccount(a: string | null, b: string | null): boolean {
+  const left = tokenSubject(a);
+  const right = tokenSubject(b);
+  return left !== null && right !== null && left !== right;
+}

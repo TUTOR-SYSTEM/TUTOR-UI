@@ -22,7 +22,6 @@ vi.mock("@/lib/services/auth.service", () => ({
 
 const oauth = vi.hoisted(() => ({
   startGoogleOAuth: vi.fn(),
-  startFacebookOAuth: vi.fn(),
 }));
 vi.mock("@/lib/oauth", () => oauth);
 
@@ -63,7 +62,6 @@ describe("LoginForm", () => {
     mutation.login.isPending = false;
     router.replace.mockReset();
     oauth.startGoogleOAuth.mockReset();
-    oauth.startFacebookOAuth.mockReset();
     vi.mocked(toast.error).mockReset();
     vi.mocked(toast.success).mockReset();
     useAuthStore.setState(initialAuth, true);
@@ -140,6 +138,14 @@ describe("LoginForm", () => {
       expect(container.querySelector("#identifier")).toBeNull();
     });
 
+    it("clears the previous errors when the role changes", () => {
+      render(<LoginForm />);
+      submit();
+      expect(screen.getByText(shared.requiredField)).toBeInTheDocument();
+      chooseRole(t.roleStudent);
+      expect(screen.queryByText(shared.requiredField)).not.toBeInTheDocument();
+    });
+
     it("keeps typed password when the role changes", () => {
       const { container } = render(<LoginForm />);
       const password = container.querySelector("#password") as HTMLInputElement;
@@ -168,20 +174,30 @@ describe("LoginForm", () => {
       });
     });
 
-    it("sends email (not userCode) when a student identifier contains @", () => {
+    it("signs a self-registered student in by email from the student tab", () => {
       const { container } = render(<LoginForm />);
       chooseRole(t.roleStudent);
       fireEvent.change(container.querySelector("#identifier")!, {
         target: { value: " kid@example.com " },
       });
-      fireEvent.change(container.querySelector("#password")!, {
-        target: { value: "pw" },
-      });
+      typePassword(container);
       submit();
       expect(mutation.login.mutate.mock.calls[0][0]).toEqual({
         email: "kid@example.com",
         password: "pw",
       });
+    });
+
+    it("rejects an email on the parent tab without calling the API", () => {
+      const { container } = render(<LoginForm />);
+      chooseRole(t.roleParent);
+      fireEvent.change(container.querySelector("#identifier")!, {
+        target: { value: " kid@example.com " },
+      });
+      typePassword(container);
+      submit();
+      expect(mutation.login.mutate).not.toHaveBeenCalled();
+      expect(screen.getByText(t.identifierEmailNotAllowed)).toBeInTheDocument();
     });
 
     it("sends userCode with role STUDENT for a student code without @", () => {
@@ -323,6 +339,7 @@ describe("LoginForm", () => {
       } as never);
       act(() => lastMutateOptions().onError(error));
       expect(await screen.findByText("Mật khẩu quá ngắn")).toBeInTheDocument();
+      expect(toast.error).not.toHaveBeenCalled();
       expect(router.replace).not.toHaveBeenCalled();
     });
 
@@ -341,7 +358,7 @@ describe("LoginForm", () => {
       });
     });
 
-    it("shows a root server error when a 422 has no mappable field", async () => {
+    it("toasts when a 422 has no mappable field", async () => {
       const { container } = render(<LoginForm />);
       fireEvent.change(container.querySelector("#email")!, { target: { value: "a@b.co" } });
       typePassword(container);
@@ -352,7 +369,7 @@ describe("LoginForm", () => {
       } as never);
       act(() => lastMutateOptions().onError(error));
       await waitFor(() => {
-        expect(screen.getByText(/Validation failed/)).toBeInTheDocument();
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith("Validation failed");
       });
     });
 
@@ -407,10 +424,9 @@ describe("LoginForm", () => {
       expect(oauth.startGoogleOAuth).toHaveBeenCalledTimes(1);
     });
 
-    it("starts the Facebook OAuth flow from the Facebook button", () => {
+    it("hides Facebook while the gateway has it disabled", () => {
       render(<LoginForm />);
-      fireEvent.click(screen.getByRole("button", { name: /Facebook/ }));
-      expect(oauth.startFacebookOAuth).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("button", { name: /Facebook/ })).not.toBeInTheDocument();
     });
   });
 });
