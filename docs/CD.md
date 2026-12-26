@@ -1,6 +1,6 @@
-# Deploy lên VPS sau khi CI xong (TUTOR-UI)
+# Deploy lên VPS khi có commit trên `develop` (TUTOR-UI)
 
-Workflow `Deploy` build image từ đúng commit vừa qua CI, push lên **Docker Hub**, rồi SSH vào VPS để kéo image về và chạy.
+Workflow `Deploy` build image từ commit mới trên `develop`, push lên **Docker Hub**, rồi SSH vào VPS để kéo image về và chạy.
 
 > Cần làm xong bước 1–3 trước khi merge vào `develop`, nếu không workflow `Deploy` sẽ lỗi.
 
@@ -8,10 +8,7 @@ Workflow `Deploy` build image từ đúng commit vừa qua CI, push lên **Docke
 
 ```mermaid
 graph LR
-  setup --> typecheck --> build
-  setup --> lint --> build
-  setup --> test --> build
-  build -->|CI đạt trên develop| docker[build image]
+  merge[push lên develop] --> docker[build image]
   docker -->|push| Hub[Docker Hub]
   docker --> deploy
   Hub -->|pull| VPS
@@ -103,15 +100,13 @@ SSH dùng cổng 22. Nếu VPS dùng cổng khác, thêm `-p <cổng>` vào lệ
 | `scripts/deploy.sh` | Chạy trên VPS: kéo image, chạy lại container, health check |
 | `docker-compose.yml` | `image: ${UI_IMAGE:-ui:latest}` để VPS dùng image trên Docker Hub |
 
-`ci.yaml` không cần sửa.
+`ci.yaml` bỏ qua push lên `develop`, nên `Deploy` không chờ CI. CI chạy ở các nhánh khác và ở PR: chỉ merge khi PR đã đạt.
 
 | Dòng trong `cd.yaml` | Giải thích |
 |---|---|
-| `workflow_run` | Chạy khi workflow `CI` kết thúc trên `develop` |
-| `conclusion == 'success'` | Chỉ chạy khi CI đạt |
-| `event == 'push'` | Bỏ qua lần CI chạy cho pull request |
-| `workflow_dispatch` | Chạy tay, chỉ có tác dụng trên `develop`; không kiểm lại kết quả CI |
-| `DEPLOY_SHA` | Commit đã qua CI (chạy tay thì là commit mới nhất của `develop`) |
+| `push: branches: [develop]` | Chạy khi có commit mới trên `develop` |
+| `workflow_dispatch` | Chạy tay, chỉ có tác dụng trên `develop` |
+| `DEPLOY_SHA` | Commit được push (chạy tay thì là commit mới nhất của `develop`) |
 | `IMAGE` | `<dockerhub-username>/tutor-ui` |
 | `setup-buildx-action` | Bật BuildKit, `Dockerfile` cần cho `RUN --mount` |
 | `login-action` | Đăng nhập Docker Hub bằng token |
@@ -119,8 +114,6 @@ SSH dùng cổng 22. Nếu VPS dùng cổng khác, thêm `-p <cổng>` vào lệ
 | `cache-from`, `cache-to` | Lưu cache layer trên GitHub để lần build sau nhanh hơn |
 | `needs: docker` | Chỉ deploy khi push image thành công |
 | `concurrency` | Mỗi lúc chỉ một lần deploy, không huỷ lần đang chạy |
-
-`workflow_run` chỉ hoạt động khi `cd.yaml` đã có trên nhánh mặc định `develop`. Tên trong `workflows: [CI]` phải khớp `name:` của `ci.yaml`.
 
 Image build cho `linux/amd64`. VPS dùng ARM thì cần thêm `platforms: linux/arm64` vào `build-push-action`.
 
@@ -139,7 +132,7 @@ Docker mở cổng bỏ qua luật `ufw`. Nếu reverse proxy chạy ngay trên 
 ## Bước 6: Kiểm tra
 
 1. Push lên nhánh khác `develop`: workflow `Deploy` không chạy.
-2. Merge vào `develop`: `CI` chạy xong và đạt thì `Deploy` chạy.
+2. Merge vào `develop`: chỉ `Deploy` chạy, `CI` không chạy.
 3. Trên VPS, xem commit đang chạy:
 
 ```bash
