@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appShellDictionary } from "@/lib/i18n/app-shell.dictionary";
@@ -30,12 +30,15 @@ vi.mock("@/lib/services/notification.service", () => ({
 import AppSidebar from "@/components/layout/app-sidebar";
 
 // Sign-out goes through a TanStack mutation; stub it so the sidebar renders without a QueryClient.
-const logoutMock = vi.hoisted(() => ({ mutate: vi.fn() }));
+const logoutMock = vi.hoisted(() => ({ mutate: vi.fn(), fails: false }));
+const toastMock = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock("sonner", () => ({ toast: toastMock }));
 vi.mock("@/lib/services/auth.service", () => ({
   useAuthActions: () => ({ logout: {
-    mutate: (_payload: unknown, opts?: { onSettled?: () => void }) => {
+    mutate: (_payload: unknown, opts?: { onSuccess?: () => void; onError?: () => void }) => {
       logoutMock.mutate();
-      opts?.onSettled?.();
+      if (logoutMock.fails) opts?.onError?.();
+      else opts?.onSuccess?.();
     },
   } }),
 }));
@@ -81,10 +84,14 @@ describe("AppSidebar", () => {
     nav.pathname = "/";
     router.push.mockReset();
     router.replace.mockReset();
+    logoutMock.mutate.mockReset();
+    logoutMock.fails = false;
+    toastMock.error.mockReset();
     signIn("TUTOR", { firstName: "An", lastName: "Le" });
   });
 
   afterEach(() => {
+    cleanup(); // gỡ component trước khi đặt lại store
     useAuthStore.setState(initialAuth, true);
   });
 
@@ -286,6 +293,17 @@ describe("AppSidebar", () => {
       expect(logoutMock.mutate).toHaveBeenCalledTimes(1);
       expect(useAuthStore.getState().accessToken).toBeNull();
       expect(router.push).toHaveBeenCalledWith("/login");
+    });
+
+    it("keeps the session and reports the error when the server logout fails", () => {
+      logoutMock.fails = true;
+      const token = useAuthStore.getState().accessToken;
+      render(<AppSidebar />);
+      openMenu();
+      fireEvent.click(screen.getByRole("button", { name: copy.userMenu.signOut }));
+      expect(useAuthStore.getState().accessToken).toBe(token);
+      expect(router.push).not.toHaveBeenCalled();
+      expect(toastMock.error).toHaveBeenCalledWith(copy.userMenu.signOutFailed);
     });
   });
 });

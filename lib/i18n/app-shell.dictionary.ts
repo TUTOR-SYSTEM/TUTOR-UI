@@ -53,6 +53,7 @@ export type AppShellDictionary = {
     defaultName: string;
     settings: string;
     signOut: string;
+    signOutFailed: string;
   };
   header: {
     toggleTheme: string;
@@ -126,6 +127,7 @@ const vi: AppShellDictionary = {
     defaultName: "Người dùng",
     settings: "Cài đặt",
     signOut: "Đăng xuất",
+    signOutFailed: "Đăng xuất chưa thành công, bạn vẫn đang đăng nhập. Vui lòng thử lại.",
   },
   header: {
     toggleTheme: "Chuyển giao diện",
@@ -199,6 +201,7 @@ const en: AppShellDictionary = {
     defaultName: "User",
     settings: "Settings",
     signOut: "Sign out",
+    signOutFailed: "Sign out failed. You are still signed in, please try again.",
   },
   header: {
     toggleTheme: "Toggle theme",

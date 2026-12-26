@@ -54,18 +54,20 @@ describe("GET /api/files/download", () => {
     expect(await res.text()).toBe("file-body");
   });
 
-  it("passes upstream error status and message through", async () => {
+  it("keeps the upstream error status but never forwards its body or content type", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ message: "PERMISSION_DENIED" }), {
+        new Response("<script>alert(1)</script>", {
           status: 403,
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "text/html" },
         }),
       ),
     );
     const res = await GET(makeRequest("?key=uploads%2Fa.pdf", { authorization: "Bearer t" }));
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ message: "PERMISSION_DENIED" });
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await res.json()).toEqual({ message: "File download failed" });
   });
 });

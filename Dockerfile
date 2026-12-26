@@ -29,11 +29,12 @@ COPY . .
 # Biến NEXT_PUBLIC_* được "đóng" vào JS lúc build, nên phải có ở đây
 ARG NEXT_PUBLIC_API_URL=https://tutor.haiphan.org/api
 ARG NEXT_PUBLIC_THIRD_SERVICE_URL=http://localhost:4001
-# Hostname ảnh cho next/image, cách nhau bằng dấu phẩy (xem next.config.ts). Để trống = mặc định.
+# Hostname ảnh cho next/image, cách nhau bằng dấu phẩy (xem next.config.ts). Để trống = bucket R2 của
+# dự án (không dùng *.r2.dev, vì sẽ thành proxy ảnh cho bucket của bất kỳ ai).
 ARG IMAGE_REMOTE_HOSTS=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_THIRD_SERVICE_URL=$NEXT_PUBLIC_THIRD_SERVICE_URL \
-    IMAGE_REMOTE_HOSTS=$IMAGE_REMOTE_HOSTS \
+    IMAGE_REMOTE_HOSTS=${IMAGE_REMOTE_HOSTS:-res.cloudinary.com,pub-24a3d2446f7348708a2cae2d9902bc6f.r2.dev} \
     NEXT_TELEMETRY_DISABLED=1 \
     DOCKER_BUILD=1
 # Cache .next/cache giữa các lần build: lần build sau chỉ compile phần đã đổi.

@@ -57,3 +57,6 @@ docker.env
 
 # Bun is the package manager (bun.lock)
 package-lock.json
+
+# python cache
+__pycache__/

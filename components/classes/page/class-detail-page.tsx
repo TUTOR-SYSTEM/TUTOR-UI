@@ -553,13 +553,21 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
     try {
       // `mutateAsync` cho mỗi id: callback của `mutate` (v5) chỉ chạy cho lần gọi cuối,
       // nên Promise bọc `mutate` sẽ không bao giờ xong khi chọn từ 2 buổi trở lên.
-      await Promise.all(ids.map((id) => updateSessionStatusAsync({ id, status })));
-      toast.success(detail.sessions.changeStatusSuccess);
-      clear();
-      refetchSessions();
-    } catch (err) {
-      toast.error(getErrorMessage(err, detail.sessions.changeStatusError));
+      const results = await Promise.allSettled(
+        ids.map((id) => updateSessionStatusAsync({ id, status })),
+      );
+      const failures = results.filter((r) => r.status === "rejected");
+      if (failures.length === 0) {
+        toast.success(detail.sessions.changeStatusSuccess);
+        clear();
+      } else {
+        toast.error(detail.sessions.changeStatusFailed(failures.length, ids.length), {
+          description: getErrorMessage(failures[0].reason, detail.sessions.changeStatusError),
+        });
+      }
     } finally {
+      // Một phần có thể đã đổi trên server dù có lỗi: luôn tải lại.
+      refetchSessions();
       setSessionBusy(false);
     }
   };

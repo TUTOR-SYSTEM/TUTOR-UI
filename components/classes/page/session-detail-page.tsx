@@ -251,9 +251,9 @@ export const SessionDetailPage = ({
   const [attendanceSeedKey, setAttendanceSeedKey] = useState<string | null>(
     null,
   );
-  const [savingAttendanceId, setSavingAttendanceId] = useState<string | null>(
-    null,
-  );
+  const [savingAttendanceIds, setSavingAttendanceIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
 
   const chapterOptions = useMemo(
@@ -341,11 +341,12 @@ export const SessionDetailPage = ({
     setCommitted(nextCommitted);
   }
 
-  const invalidateSession = () => {
-    queryClient.invalidateQueries({ queryKey: ["session-detail", sessionId] });
-    queryClient.invalidateQueries({ queryKey: ["class-sessions", classId] });
-    queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
-  };
+  const invalidateSession = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["session-detail", sessionId] }),
+      queryClient.invalidateQueries({ queryKey: ["class-sessions", classId] }),
+      queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY }),
+    ]);
 
   const handleSave = async () => {
     if (!form.date || !form.startTime || !form.endTime) {
@@ -408,7 +409,7 @@ export const SessionDetailPage = ({
       const next = [...session[field], ...uploaded];
       await axiosInstance.put(`/sessions/${sessionId}`, { [field]: next });
       toast.success(copy.uploadedFiles(uploaded.length));
-      invalidateSession();
+      await invalidateSession();
     } catch (err) {
       toast.error(getErrorMessage(err, copy.uploadFailed));
     } finally {
@@ -424,7 +425,7 @@ export const SessionDetailPage = ({
       const next = session[field].filter((f) => f.key !== key);
       await axiosInstance.put(`/sessions/${sessionId}`, { [field]: next });
       toast.success(copy.fileDeleted);
-      invalidateSession();
+      await invalidateSession();
     } catch (err) {
       toast.error(getErrorMessage(err, copy.deleteFileFailed));
     } finally {
@@ -480,7 +481,7 @@ export const SessionDetailPage = ({
       await axiosInstance.put(`/sessions/${sessionId}`, payload);
       toast.success(copy.importedFromCurriculum);
       setImportCode("");
-      invalidateSession();
+      await invalidateSession();
     } catch (err) {
       toast.error(getErrorMessage(err, copy.importFailed));
     } finally {
@@ -505,7 +506,7 @@ export const SessionDetailPage = ({
       );
       setImportCode("");
       setShowList(false);
-      invalidateSession();
+      await invalidateSession();
     } catch (err) {
       toast.error(getErrorMessage(err, copy.importFailed));
     } finally {
@@ -527,29 +528,38 @@ export const SessionDetailPage = ({
    * Persist one student's attendance right away (BE upsert). Used by the checkbox so a tick is
    * saved immediately instead of sitting in local state (that gap made the student see "Vắng mặt").
    * On failure the checkbox is reverted to the last saved value.
+   *
+   * Uses `mutateAsync`: several students can be in flight at once, and the callbacks passed to
+   * `mutate` only run for the latest call (TanStack Query v5).
    */
-  const saveAttendance = (studentId: string, isPresentNow: boolean) => {
+  const saveAttendance = async (studentId: string, isPresentNow: boolean) => {
+    const previous = present[studentId];
     setPresent((p) => ({ ...p, [studentId]: isPresentNow }));
-    setSavingAttendanceId(studentId);
-    upsertAttendance.mutate(
-      {
+    setSavingAttendanceIds((ids) => new Set(ids).add(studentId));
+    try {
+      await upsertAttendance.mutateAsync({
         sessionId,
         studentId,
         present: isPresentNow,
         note: isPresentNow ? null : (notes[studentId] ?? "").trim() || null,
-      },
-      {
-        onSuccess: () => {
-          setCommitted((c) => ({ ...c, [studentId]: true }));
-          toast.success(copy.attendanceSaved);
-        },
-        onError: (err) => {
-          setPresent((p) => ({ ...p, [studentId]: !isPresentNow }));
-          toast.error(getErrorMessage(err, copy.attendanceFailed));
-        },
-        onSettled: () => setSavingAttendanceId(null),
-      },
-    );
+      });
+      setCommitted((c) => ({ ...c, [studentId]: true }));
+      toast.success(copy.attendanceSaved);
+    } catch (err) {
+      setPresent((p) => {
+        const next = { ...p };
+        if (previous === undefined) delete next[studentId];
+        else next[studentId] = previous;
+        return next;
+      });
+      toast.error(getErrorMessage(err, copy.attendanceFailed));
+    } finally {
+      setSavingAttendanceIds((ids) => {
+        const next = new Set(ids);
+        next.delete(studentId);
+        return next;
+      });
+    }
   };
 
   /** Mark this session as COMPLETED (tutor confirms the session has ended). */
@@ -653,9 +663,11 @@ export const SessionDetailPage = ({
         const isCommitted = committed[student.studentId] ?? false;
         return (
           <Checkbox
-            aria-label={`{copy.attendanceSectionTitle} ${name}`}
+            aria-label={`${copy.attendanceSectionTitle} ${name}`}
             checked={isPresent}
-            disabled={isCommitted || savingAttendanceId === student.studentId}
+            disabled={
+              isCommitted || savingAttendanceIds.has(student.studentId)
+            }
             onCheckedChange={(checked) =>
               saveAttendance(student.studentId, checked === true)
             }
@@ -699,7 +711,7 @@ export const SessionDetailPage = ({
             render: (student) => {
               const name = currentPersonName(student.firstName, student.lastName);
               const isCommitted = committed[student.studentId] ?? false;
-              const isSaving = savingAttendanceId === student.studentId;
+              const isSaving = savingAttendanceIds.has(student.studentId);
               return (
                 <Button
                   type="button"

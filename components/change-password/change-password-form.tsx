@@ -67,7 +67,12 @@ export function ChangePasswordForm() {
         onSuccess: async () => {
           toast.success(copy.success);
           // Access token cũ vẫn mang cờ "mật khẩu tạm" và bị gateway chặn: lấy token mới trước khi đi tiếp.
-          await refreshAccessTokenViaStore();
+          const outcome = await refreshAccessTokenViaStore();
+          if (outcome !== "refreshed") {
+            // `switched` đã tự tải lại. Còn lại: tải lại để khôi phục phiên và lấy token mới từ cookie.
+            if (outcome !== "switched") window.location.assign(role ? ROLE_HOME[role] : "/");
+            return;
+          }
           setMustChangePasswordRequired(false);
           if (user) setUser({ ...user, mustChangePassword: false });
           if (role) {

@@ -3,7 +3,7 @@ import {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const refreshAccessTokenViaStore = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/axios/refresh-access-token", () => ({ refreshAccessTokenViaStore }));
@@ -103,6 +103,10 @@ describe("shouldSkip401Refresh", () => {
 
 describe("401 response interceptor", () => {
   let adapterCalls: number;
+  // jsdom không điều hướng được, nên giả lập `location.assign` và kiểm tra lời gọi.
+  const assign = vi.fn();
+
+  afterEach(() => vi.unstubAllGlobals());
 
   const unauthorized = (config: InternalAxiosRequestConfig) =>
     new AxiosError(
@@ -150,6 +154,8 @@ describe("401 response interceptor", () => {
   beforeEach(() => {
     refreshAccessTokenViaStore.mockReset();
     adapterCalls = 0;
+    assign.mockReset();
+    vi.stubGlobal("location", { ...window.location, assign });
     useAuthStore.setState(
       {
         accessToken: "old-a",
@@ -174,6 +180,7 @@ describe("401 response interceptor", () => {
     refreshAccessTokenViaStore.mockResolvedValue("rejected");
 
     await expect(callWith401()).rejects.toThrow("Session expired");
+    expect(assign).toHaveBeenCalledWith("/login");
 
     expect(useAuthStore.getState().accessToken).toBeNull();
   });
