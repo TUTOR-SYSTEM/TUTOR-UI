@@ -15,7 +15,15 @@ graph LR
   deploy -->|SSH| VPS
 ```
 
-Image được build **trên GitHub Actions** từ `Dockerfile`, VPS không phải build. Image có hai tag: mã commit và `latest`.
+Image được build **trên GitHub Actions** từ `Dockerfile`, VPS không phải build. Image có ba tag: mã commit, version (vd `1.0.0`) và `latest`.
+
+## Version
+
+`scripts/next-version.sh` lấy git tag `vX.Y.Z` lớn nhất rồi tăng một bậc; `Y` và `Z` chạy từ 0 đến 9:
+
+`1.0.0` → `1.0.1` → … → `1.0.9` → `1.1.0` → … → `1.9.9` → `2.0.0`
+
+Tag được push sau khi build image thành công. Chạy lại `Deploy` cho commit đã có tag thì giữ nguyên version. Muốn nhảy version, tự tạo và push tag (vd `v2.0.0`) lên commit cũ; lần deploy sau sẽ tăng tiếp từ đó.
 
 ## Cách nhanh: chạy script
 
@@ -97,10 +105,10 @@ SSH dùng cổng 22. Nếu VPS dùng cổng khác, thêm `-p <cổng>` vào lệ
 | File | Vai trò |
 |---|---|
 | `.github/workflows/cd.yaml` | Workflow `Deploy`: job `docker` build và push image, job `deploy` SSH vào VPS |
-| `scripts/deploy.sh` | Chạy trên VPS: kéo image, chạy lại container, health check |
+| `scripts/deploy.sh` | Chạy trên VPS: kéo image, xoá container `ui` cũ, chạy container mới, health check |
 | `docker-compose.yml` | `image: ${UI_IMAGE:-ui:latest}` để VPS dùng image trên Docker Hub |
 
-`ci.yaml` bỏ qua push lên `develop`, nên `Deploy` không chờ CI. CI chạy ở các nhánh khác và ở PR: chỉ merge khi PR đã đạt.
+`ci.yaml` bỏ qua push lên `develop`, nên `Deploy` không chờ CI. CI chạy khi push lên các nhánh khác: chỉ merge khi commit của PR đã đạt.
 
 | Dòng trong `cd.yaml` | Giải thích |
 |---|---|
@@ -110,7 +118,7 @@ SSH dùng cổng 22. Nếu VPS dùng cổng khác, thêm `-p <cổng>` vào lệ
 | `IMAGE` | `<dockerhub-username>/tutor-ui` |
 | `setup-buildx-action` | Bật BuildKit, `Dockerfile` cần cho `RUN --mount` |
 | `login-action` | Đăng nhập Docker Hub bằng token |
-| `build-push-action` | Build image và push hai tag |
+| `build-push-action` | Build image và push ba tag |
 | `cache-from`, `cache-to` | Lưu cache layer trên GitHub để lần build sau nhanh hơn |
 | `needs: docker` | Chỉ deploy khi push image thành công |
 | `concurrency` | Mỗi lúc chỉ một lần deploy, không huỷ lần đang chạy |
@@ -119,24 +127,24 @@ Image build cho `linux/amd64`. VPS dùng ARM thì cần thêm `platforms: linux/
 
 ## Bước 5: Domain và HTTPS
 
-Container mở cổng `8080`. Đặt Nginx hoặc Caddy phía trước để có HTTPS, ví dụ với Caddy:
+Container mở cổng `3000`. Đặt Nginx hoặc Caddy phía trước để có HTTPS, ví dụ với Caddy:
 
 ```
 tutor.example.com {
-    reverse_proxy localhost:8080
+    reverse_proxy localhost:3000
 }
 ```
 
-Docker mở cổng bỏ qua luật `ufw`. Nếu reverse proxy chạy ngay trên VPS, đổi `ports` thành `"127.0.0.1:8080:3000"` để không truy cập thẳng từ ngoài.
+Docker mở cổng bỏ qua luật `ufw`. Nếu reverse proxy chạy ngay trên VPS, đổi `ports` thành `"127.0.0.1:3000:3000"` để không truy cập thẳng từ ngoài.
 
 ## Bước 6: Kiểm tra
 
 1. Push lên nhánh khác `develop`: workflow `Deploy` không chạy.
 2. Merge vào `develop`: chỉ `Deploy` chạy, `CI` không chạy.
-3. Trên VPS, xem commit đang chạy:
+3. Trên VPS, xem version và commit đang chạy (log `Deploy` cũng in hai giá trị này):
 
 ```bash
-docker inspect ui --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}'
+docker exec ui printenv APP_VERSION GIT_COMMIT
 ```
 
 ## Rollback

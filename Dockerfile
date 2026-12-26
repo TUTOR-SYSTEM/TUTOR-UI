@@ -50,11 +50,14 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
-# Git commit this image was built from (passed as build arg by compose). Shown via
-# `docker inspect` label and `GIT_COMMIT` env. Kept last so it doesn't bust earlier layers.
+# Version and git commit this image was built from (passed as build args by cd.yaml/compose).
+# Shown via `docker inspect` labels and container env. Kept last so it doesn't bust earlier layers.
+ARG APP_VERSION=unknown
 ARG GIT_COMMIT=unknown
-ENV GIT_COMMIT=${GIT_COMMIT}
-LABEL org.opencontainers.image.revision=${GIT_COMMIT}
+ENV APP_VERSION=${APP_VERSION} \
+    GIT_COMMIT=${GIT_COMMIT}
+LABEL org.opencontainers.image.version=${APP_VERSION} \
+      org.opencontainers.image.revision=${GIT_COMMIT}
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

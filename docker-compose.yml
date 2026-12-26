@@ -1,6 +1,9 @@
 # Production:  docker compose up -d --build ui
 # Dev (sửa code tự reload):  docker compose --profile dev up --build --watch ui-dev
 #   (luôn chỉ định tên service; `ui` và `ui-dev` cùng dùng cổng 3000 nên không chạy song song)
+# Tên compose project, không phụ thuộc tên thư mục trên máy.
+name: ui
+
 services:
   ui:
     build:
@@ -10,6 +13,7 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api-tutor.haiphan.org/api}
         NEXT_PUBLIC_THIRD_SERVICE_URL: ${NEXT_PUBLIC_THIRD_SERVICE_URL:-http://localhost:4001}
         IMAGE_REMOTE_HOSTS: ${IMAGE_REMOTE_HOSTS:-}
+        APP_VERSION: ${APP_VERSION:-unknown}
         GIT_COMMIT: ${GIT_COMMIT:-unknown}
     # Trên VPS, deploy.sh đặt UI_IMAGE là image trên Docker Hub.
     image: ${UI_IMAGE:-ui:latest}
