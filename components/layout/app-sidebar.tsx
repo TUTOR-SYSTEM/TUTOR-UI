@@ -20,6 +20,7 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { SidebarProvider } from "@/components/ui/sidebar.ui";
 import { useAuthStore } from "@/zustand/auth.store";
@@ -216,14 +217,19 @@ const AppSidebar = () => {
   const { clearSession } = useAuth();
   const { logout } = useAuthActions();
 
-  /** Thu hồi session phía server trước; dù lỗi mạng vẫn xóa state local và về trang đăng nhập. */
+  /**
+   * Chỉ xóa state local khi server đã thu hồi session. Logout lỗi thì refresh cookie vẫn còn,
+   * nên giữ phiên và báo lỗi để người dùng thử lại (tránh tưởng đã đăng xuất trên máy dùng chung).
+   */
   const signOut = () => {
+    if (logout.isPending) return;
     closeMobileNav();
     logout.mutate(undefined, {
-      onSettled: () => {
+      onSuccess: () => {
         clearSession();
         router.push("/login");
       },
+      onError: () => toast.error(userMenu.signOutFailed),
     });
   };
 

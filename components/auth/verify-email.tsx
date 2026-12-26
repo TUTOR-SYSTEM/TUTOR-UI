@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Loader2, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button.ui";
 import { useAuth } from "@/components/providers/auth.provider";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
+import { useOneTimeToken } from "@/hooks/useOneTimeToken.hook";
 import { useAuthActions } from "@/lib/services/auth.service";
 import { ApiError } from "@/types";
 import { ResendVerifyEmail } from "./resend-verify-email";
@@ -20,10 +20,9 @@ const isLinkRejected = (error: unknown) =>
   (error.statusCode === 400 || error.statusCode === 422);
 
 export const VerifyEmail = () => {
-  const searchParams = useSearchParams();
   const { verifyEmail: t, shared } = useAuthCopy();
   const { isAuthenticated } = useAuth();
-  const token = searchParams.get("token") ?? "";
+  const token = useOneTimeToken();
 
   const [status, setStatus] = useState<VerifyStatus>(() =>
     token ? "verifying" : "missing",

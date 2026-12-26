@@ -34,6 +34,7 @@ import { useClassActions } from "@/lib/services/class.service";
 import { useLessonActions } from "@/lib/services/lesson.service";
 import { ATTENDANCE_QUERY_KEY, useAttendanceActions } from "@/lib/services/attendance.service";
 import { useExerciseActions } from "@/lib/services/exercise.service";
+import { useParentPortalActions } from "@/lib/services/parent-portal.service";
 import { axiosInstance, getErrorMessage } from "@/lib/axios";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { cn } from "@/lib/utils";
@@ -452,7 +453,13 @@ export const SessionDetailView = ({ sessionId }: { sessionId: string }) => {
 
   const students = roster;
   const childId = searchParams.get("studentId");
-  const child = students.find((s) => s.id === childId) ?? students[0];
+  // Phụ huynh chỉ được xem con mình (GET /students/my-children), không lấy đại học sinh đầu lớp.
+  const { children: myChildren } = useParentPortalActions({
+    childrenEnabled: view === "PARENT",
+  });
+  const myChildIds = new Set((myChildren.data ?? []).map((c) => c.id));
+  const candidates = view === "PARENT" ? students.filter((s) => myChildIds.has(s.id)) : students;
+  const child = candidates.find((s) => s.id === childId) ?? candidates[0];
   /* ── Điểm danh thật (GET /attendances/session/:id) cho mọi vai trò; gia sư ghi qua PUT /attendances ── */
   const currentUserId = useCurrentUserId();
   const { list: attendanceQuery, upsert: upsertAttendance } = useAttendanceActions({
@@ -509,7 +516,7 @@ export const SessionDetailView = ({ sessionId }: { sessionId: string }) => {
     const targetId = view === "PARENT" ? child?.id : currentUserId;
     if (!targetId) return null;
     return attendanceRaw.find((r) => r.studentId === targetId) ?? null;
-  }, [attendanceRaw, view, child, currentUserId]);
+  }, [attendanceRaw, view, child?.id, currentUserId]);
 
   if (isLoading) {
     return (

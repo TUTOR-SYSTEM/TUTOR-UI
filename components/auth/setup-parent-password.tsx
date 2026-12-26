@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useForm } from "react-hook-form";
@@ -10,6 +10,7 @@ import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button.ui";
 import { handleFormApiError } from "@/lib/axios/form-error";
 import { useAuthCopy } from "@/hooks/useAuthCopy.hook";
+import { useOneTimeToken } from "@/hooks/useOneTimeToken.hook";
 import { useAuthActions } from "@/lib/services/auth.service";
 import { newPasswordError } from "@/lib/auth/password-policy";
 import { AuthSubmitButton, AuthTextField } from "./auth-ui";
@@ -25,8 +26,7 @@ type SetupFormValues = {
  */
 export const SetupParentPassword = () => {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token") ?? "";
+  const token = useOneTimeToken();
   const { resetPassword: t, shared } = useAuthCopy();
 
   const [showPassword, setShowPassword] = useState(false);

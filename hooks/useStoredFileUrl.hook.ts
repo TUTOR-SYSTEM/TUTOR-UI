@@ -5,8 +5,9 @@ import { fetchStoredFileBlob } from "@/lib/download-file";
 /**
  * Địa chỉ để hiển thị một tệp đã upload. Có `key` thì tải qua route có xác thực
  * (`/api/files/download`) rồi dùng blob URL, nên quyền được kiểm tra mỗi lần xem.
- * Không có `key`, hoặc tải lỗi, thì dùng `url` lưu sẵn (không còn tác dụng khi bucket private).
- * Trả `undefined` trong lúc đang tải.
+ * Không có `key` thì dùng `url` lưu sẵn.
+ * Trả `undefined` trong lúc đang tải và khi tải lỗi: không quay về `url` thô, vì ảnh có thể gọi
+ * tới host lạ và làm lộ IP người xem.
  */
 export function useStoredFileUrl(key: string | undefined, url: string): string | undefined {
   const [loaded, setLoaded] = useState<{ key: string; src: string } | null>(null);
@@ -23,7 +24,7 @@ export function useStoredFileUrl(key: string | undefined, url: string): string |
         objectUrl = URL.createObjectURL(blob);
         setLoaded({ key, src: objectUrl });
       } catch {
-        if (!cancelled) setLoaded({ key, src: url });
+        if (!cancelled) setLoaded(null);
       }
     })();
 
@@ -31,7 +32,7 @@ export function useStoredFileUrl(key: string | undefined, url: string): string |
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [key, url]);
+  }, [key]);
 
   if (!key) return url;
   return loaded?.key === key ? loaded.src : undefined;

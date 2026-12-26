@@ -128,6 +128,7 @@ export type ClassesDictionary = {
       noSelection: string;
       changeStatusSuccess: string;
       changeStatusError: string;
+      changeStatusFailed: (failed: number, total: number) => string;
       generateFromSchedule: string;
       generateNoSchedule: string;
       generateNothing: string;
@@ -316,6 +317,7 @@ const vi: ClassesDictionary = {
       noSelection: "Chưa chọn buổi học nào",
       changeStatusSuccess: "Đã cập nhật trạng thái buổi học đã chọn",
       changeStatusError: "Cập nhật trạng thái thất bại",
+      changeStatusFailed: (failed, total) => `${failed}/${total} buổi cập nhật thất bại`,
       generateFromSchedule: "Sinh buổi theo lịch",
       generateNoSchedule: "Lớp chưa có lịch cố định để sinh buổi",
       generateNothing: "Không có buổi mới nào cần sinh theo lịch",
@@ -518,6 +520,7 @@ const en: ClassesDictionary = {
       noSelection: "No sessions selected",
       changeStatusSuccess: "Status updated for selected sessions",
       changeStatusError: "Failed to update status",
+      changeStatusFailed: (failed, total) => `Failed to update ${failed} of ${total} sessions`,
       generateFromSchedule: "Generate from schedule",
       generateNoSchedule: "This class has no fixed schedule to generate sessions from",
       generateNothing: "No new sessions to generate from the schedule",

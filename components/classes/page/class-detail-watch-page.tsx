@@ -289,7 +289,7 @@ export const ClassDetailWatchPage = ({
         Math.min(...b.lessons.map((l) => l.order ?? 0)),
     );
     return chapters;
-  }, [materials]);
+  }, [materials, copy.noChapter]);
 
   const totalLessons = materials?.lessons?.length ?? 0;
 
@@ -307,7 +307,7 @@ export const ClassDetailWatchPage = ({
     if (role === "PARENT")
       return students.find((s) => childIdSet.has(s.id))?.id ?? null;
     return null;
-  }, [role, viewerId, students]);
+  }, [role, viewerId, students, childIdSet]);
 
   const { data: tuitionsRaw } = useTuitionActions({
     list: { classId, studentId: myStudentId ?? undefined, limit: 12 },
@@ -340,7 +340,7 @@ export const ClassDetailWatchPage = ({
     return schedules[0]?.startTime
       ? `${dayPart} · ${schedules[0].startTime}`
       : dayPart;
-  }, [schedules]);
+  }, [schedules, copy.dowAbbr, copy.noSchedule]);
 
   const sessionsPerWeek = useMemo(
     () => new Set(schedules.map((s) => s.dayOfWeek)).size,
@@ -364,7 +364,7 @@ export const ClassDetailWatchPage = ({
           "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400",
       };
     return { label: copy.sessionStatus[recentSession.status], className: SESSION_STATUS_CLASS[recentSession.status] };
-  }, [recentSession]);
+  }, [recentSession, copy.kiemTra, copy.sessionStatus]);
 
   const feePerSession = Number(cls?.tuition ?? 0) || 0;
   const feeBreakdownCount =

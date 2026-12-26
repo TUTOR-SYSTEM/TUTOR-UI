@@ -23,7 +23,7 @@ if [[ -z "$HOST" || -z "$PORT" ]]; then
 
     echo
     echo "Usage: bash $0 <ip-hoặc-domain> <port>"
-    echo "Example: bash $0 103.245.237.2 8888"
+    echo "Example: bash $0 203.0.113.10 8888"
 
     exit 1
 fi

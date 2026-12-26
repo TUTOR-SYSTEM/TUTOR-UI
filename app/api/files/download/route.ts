@@ -36,12 +36,15 @@ export async function GET(request: Request) {
   }
 
   if (!upstream.ok || !upstream.body) {
-    return new Response(await upstream.text(), {
-      status: upstream.status,
-      headers: {
-        "Content-Type": upstream.headers.get("content-type") ?? "application/json",
+    // Không chuyển tiếp body/content-type của upstream: nó sẽ hiển thị cùng origin với app.
+    await upstream.body?.cancel();
+    return Response.json(
+      { message: "File download failed" },
+      {
+        status: upstream.ok ? 502 : upstream.status,
+        headers: { "x-content-type-options": "nosniff", "cache-control": "private, no-store" },
       },
-    });
+    );
   }
 
   const headers = new Headers();
