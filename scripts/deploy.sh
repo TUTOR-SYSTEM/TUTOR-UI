@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kéo image từ Docker Hub và chạy lại service `ui` trên VPS.
 #
-# Dùng (trên VPS):  UI_IMAGE=<user>/tutor-ui:<commit> bash scripts/deploy.sh
+# Dùng (trên VPS):  UI_IMAGE=<user>/tutor-ui:<version> bash scripts/deploy.sh
 # Repo Docker Hub riêng tư thì cần `docker login` trước.
 
 set -Eeuo pipefail
