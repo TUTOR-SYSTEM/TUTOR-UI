@@ -1,10 +1,9 @@
 name: CI
 
 on:
-  # develop chỉ chạy workflow "Deploy"; CI chạy ở các nhánh còn lại và ở PR
+  # develop chỉ chạy workflow "Deploy"; CI chạy khi push ở các nhánh còn lại
   push:
     branches-ignore: [develop]
-  pull_request:
   workflow_dispatch:
 
 permissions:

@@ -52,7 +52,7 @@ case "${1:-up}" in
   up-d)
     check_prereqs
     "${COMPOSE[@]}" up -d --build "$SERVICE"
-    echo "[OK] $SERVICE chạy nền tại http://localhost:8080 (không tự watch; dùng 'up' để watch)."
+    echo "[OK] $SERVICE chạy nền tại http://localhost:3000 (không tự watch; dùng 'up' để watch)."
     ;;
   restart)
     "${COMPOSE[@]}" restart "$SERVICE"
@@ -66,7 +66,7 @@ case "${1:-up}" in
   prod)
     check_prereqs
     docker compose up -d --build ui
-    echo "[OK] Image production đã chạy tại http://localhost:8080 (build lại bằng lệnh này khi cần)."
+    echo "[OK] Image production đã chạy tại http://localhost:3000 (build lại bằng lệnh này khi cần)."
     ;;
   -h|--help|help)
     usage

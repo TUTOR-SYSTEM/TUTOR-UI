@@ -8,7 +8,7 @@ set -Eeuo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-HEALTH_URL="http://localhost:8080/api/health"
+HEALTH_URL="http://localhost:3000/api/health"
 STEP="khởi động"
 
 # CI_LOG=1 (do cd.yaml đặt): in theo dạng GitHub Actions để lỗi hiện ở Annotations
@@ -43,7 +43,19 @@ docker info >/dev/null 2>&1 || die "Không gọi được Docker (daemon tắt h
 log "Kéo image $UI_IMAGE (lỗi quyền thì chạy docker login)"
 docker compose pull ui
 
-log "Chạy lại container"
+log "Xoá container cũ"
+# Xoá theo tên, kể cả container do compose project khác tạo ra
+if docker container inspect ui >/dev/null 2>&1; then
+  docker rm -f ui
+else
+  echo "Không có container ui."
+fi
+# Mạng của project cũ (tên theo thư mục TUTOR-UI) trùng subnet 10.0.0.0/24
+if docker network inspect tutor-ui_tutor_net >/dev/null 2>&1; then
+  docker network rm tutor-ui_tutor_net
+fi
+
+log "Chạy container mới"
 docker compose up -d --no-build ui
 
 log "Health check $HEALTH_URL"
@@ -54,4 +66,8 @@ if ! curl -fsS --retry 15 --retry-delay 2 --retry-all-errors "$HEALTH_URL"; then
 fi
 
 echo
+log "Phiên bản đang chạy"
+# Image cũ (rollback) không có APP_VERSION: không coi là lỗi
+docker compose exec -T ui printenv APP_VERSION GIT_COMMIT || true
+
 echo "[OK] Deploy xong."
