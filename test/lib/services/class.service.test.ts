@@ -126,6 +126,25 @@ describe("class.service", () => {
         .students as unknown as Captured;
       expect(students.options.select({ statusCode: 200, data: null })).toEqual([]);
     });
+
+    // C1: STUDENT/PARENT lấy sĩ số từ `/watches` (chỉ tên, mã), không gọi roster có số điện thoại.
+    it("reads class size for students/parents from /watches, not /students", () => {
+      const watch = useClassActions({ watchStudentsClassId: "c1" })
+        .watchStudents as unknown as Captured;
+      expect(watch.url).toBe("/classes/c1/watches");
+      expect(watch.queryKey).toEqual(["class-watch", "c1"]);
+      expect(watch.options.enabled).toBe(true);
+      expect(
+        watch.options.select({ statusCode: 200, data: { students: [{ id: "s1" }, { id: "s2" }] } }),
+      ).toEqual([{ id: "s1" }, { id: "s2" }]);
+      expect(watch.options.select({ statusCode: 200, data: {} })).toEqual([]);
+
+      const off = useClassActions().watchStudents as unknown as Captured;
+      expect(off.options.enabled).toBe(false);
+      const students = useClassActions({ watchStudentsClassId: "c1" })
+        .students as unknown as Captured;
+      expect(students.options.enabled).toBe(false);
+    });
   });
 
   describe("generateCode query", () => {
@@ -169,7 +188,7 @@ describe("class.service", () => {
     it("exposes every action under the expected key", () => {
       const result = useClassActions() as unknown as Record<string, Mutation>;
       expect(Object.keys(result).sort()).toEqual(
-        ["create", "delete", "detail", "enrollStudents", "generateCode", "list", "removeStudent", "students", "update"].sort(),
+        ["create", "delete", "detail", "enrollStudents", "generateCode", "list", "removeStudent", "students", "update", "watchStudents"].sort(),
       );
     });
   });

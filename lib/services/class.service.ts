@@ -11,6 +11,8 @@ import type {
   ClassesApiPayload,
   ClassDetailDto,
   ClassStudentDto,
+  ClassWatchStudent,
+  ClassWatchStudentsPayload,
 } from "@/types";
 
 // ─── Query keys ──────────────────────────────────────────────────────────────
@@ -75,6 +77,11 @@ export function useClassActions(args?: {
     UseQueryOptions<ApiResponse<ClassStudentDto[]>, Error, ClassStudentDto[]>,
     "queryKey" | "queryFn"
   >;
+  /**
+   * Sĩ số cho STUDENT/PARENT: đọc từ `/classes/:id/watches` (chỉ tên, mã). Không dùng `students`
+   * (`/classes/:id/students`) cho các role này: response có số điện thoại của học sinh và phụ huynh.
+   */
+  watchStudentsClassId?: string;
   generateCodeOptions?: Omit<
     UseQueryOptions<ApiResponse<{ code: string }>, Error, string>,
     "queryKey" | "queryFn"
@@ -137,6 +144,16 @@ export function useClassActions(args?: {
     },
   );
 
+  // Cùng query key với trang xem lớp (`class-detail-watch-page.tsx`) để dùng chung cache.
+  const watchStudents = useGet<ApiResponse<ClassWatchStudentsPayload>, ClassWatchStudent[]>(
+    ["class-watch", args?.watchStudentsClassId],
+    `/classes/${args?.watchStudentsClassId ?? ""}/watches`,
+    {
+      enabled: !!args?.watchStudentsClassId,
+      select: (raw) => unwrapApiData<ClassWatchStudentsPayload>(raw)?.students ?? [],
+    },
+  );
+
   /** `GET /classes/generate-code` returns `{ code: string }`. */
   const generateCode = useGet<ApiResponse<{ code: string }>, string>(
     [...CLASSES_QUERY_KEY, "generate-code"],
@@ -173,6 +190,7 @@ export function useClassActions(args?: {
     list,
     detail,
     students,
+    watchStudents,
     generateCode,
     create,
     update,

@@ -435,13 +435,17 @@ export const SessionDetailView = ({ sessionId }: { sessionId: string }) => {
     return fullName(tutorRaw[0]) || NO_DATA_TUTOR_NAME;
   }, [tutorRaw]);
 
-  /* ── Class roster for attendance (GET /students?classId=) ── */
-  const needRoster =
-    view === "TUTOR" || view === "PARENT" || view === "STUDENT";
+  /* ── Danh sách lớp để điểm danh: chỉ gia sư. `/classes/:id/students` có số điện thoại của học
+     sinh và phụ huynh, nên học sinh/phụ huynh lấy sĩ số từ `/watches` (chỉ tên, mã). ── */
+  const isTutorView = view === "TUTOR";
   const { data: rosterRaw } = useClassActions({
     studentsClassId: classId ?? "",
-    studentsOptions: { enabled: !!classId && needRoster },
+    studentsOptions: { enabled: !!classId && isTutorView },
   }).students;
+  const { data: watchStudents } = useClassActions({
+    watchStudentsClassId: !isTutorView && classId ? classId : undefined,
+  }).watchStudents;
+  const classSize = isTutorView ? (rosterRaw?.length ?? 0) : (watchStudents?.length ?? 0);
   const roster = useMemo<{ id: string; name: string }[]>(() => {
     if (!rosterRaw) return [];
     const list = rosterRaw as ApiStudent[];
@@ -458,7 +462,13 @@ export const SessionDetailView = ({ sessionId }: { sessionId: string }) => {
     childrenEnabled: view === "PARENT",
   });
   const myChildIds = new Set((myChildren.data ?? []).map((c) => c.id));
-  const candidates = view === "PARENT" ? students.filter((s) => myChildIds.has(s.id)) : students;
+  // Con của phụ huynh có trong lớp này (đối chiếu với `/watches`, không cần roster có số điện thoại).
+  const candidates =
+    view === "PARENT"
+      ? (watchStudents ?? [])
+          .filter((s) => myChildIds.has(s.id))
+          .map((s) => ({ id: s.id, name: fullName(s) || copy.studentFallback }))
+      : students;
   const child = candidates.find((s) => s.id === childId) ?? candidates[0];
   /* ── Điểm danh thật (GET /attendances/session/:id) cho mọi vai trò; gia sư ghi qua PUT /attendances ── */
   const currentUserId = useCurrentUserId();
@@ -661,7 +671,7 @@ export const SessionDetailView = ({ sessionId }: { sessionId: string }) => {
             <InfoTile
               icon={Users}
               label={copy.rosterLabel}
-              value={roster.length ? copy.studentsCount(roster.length) : "—"}
+              value={classSize ? copy.studentsCount(classSize) : "—"}
             />
           </div>
         </div>

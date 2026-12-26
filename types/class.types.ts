@@ -134,6 +134,19 @@ export type ClassParentDto = {
   relationship: string | null;
 };
 
+/** Học sinh trong `GET /classes/:id/watches`: với người không phải gia sư của lớp, BE bỏ email và số điện thoại. */
+export type ClassWatchStudent = {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  userCode: string | null;
+};
+
+/** Phần `students` của `GET /classes/:id/watches` (bản xem cho STUDENT/PARENT). */
+export type ClassWatchStudentsPayload = {
+  students?: ClassWatchStudent[];
+};
+
 export type ClassStudentDto = {
   id: string;
   firstName: string;
