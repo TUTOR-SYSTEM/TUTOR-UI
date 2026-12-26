@@ -108,6 +108,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v7
+        id: checkout_deploy_files
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
       - name: Cấu hình SSH
         id: ssh_setup
         env:
@@ -118,6 +123,17 @@ jobs:
           (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
 
+      # VPS không cần quyền đọc repo: chỉ chép đúng 2 file cần để chạy
+      - name: Chép file lên VPS
+        id: copy_files
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          tar -czf - docker-compose.yml scripts/deploy.sh |
+            ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 "$VPS_USER@$VPS_HOST" \
+              'mkdir -p ~/tutor/TUTOR-UI && tar -xzf - -C ~/tutor/TUTOR-UI'
+
       - name: Deploy
         id: remote_deploy
         env:
@@ -126,17 +142,13 @@ jobs:
         run: |
           rc=0
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 \
-            "$VPS_USER@$VPS_HOST" "bash -s -- $DEPLOY_SHA $IMAGE:$DEPLOY_SHA" <<'REMOTE' || rc=$?
+            "$VPS_USER@$VPS_HOST" "bash -s -- $IMAGE:$DEPLOY_SHA" <<'REMOTE' || rc=$?
           set -Eeuo pipefail
           step="chuyển vào thư mục repo"
           trap 'echo "::error title=Lỗi trên VPS::Lỗi ở bước: $step"' ERR
           cd ~/tutor/TUTOR-UI
-          step="git fetch (kiểm tra deploy key trên VPS)"
-          git fetch origin
-          step="git checkout $1"
-          git checkout --detach "$1"
           step="chạy scripts/deploy.sh"
-          CI_LOG=1 UI_IMAGE="$2" bash scripts/deploy.sh
+          CI_LOG=1 UI_IMAGE="$1" bash scripts/deploy.sh
           REMOTE
           if [ "$rc" -eq 255 ]; then
             echo "::error title=Lỗi SSH::Không kết nối được VPS. Kiểm tra VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_KNOWN_HOSTS."
