@@ -200,23 +200,22 @@ const GradeTable = ({ classId }: { classId: string }) => {
     return unwrapApiData<ApiStudent[]>(studentsRaw) ?? [];
   }, [studentsRaw]);
 
-  const { data: sessionsRaw } = useGet(
-    [...SESSIONS_QUERY_KEY, "class-lite", classId],
-    "/sessions",
-    { params: { classId, limit: 100 }, enabled: !!classId },
-  );
+  const { data: sessionsData, isLoading: sessionsLoading } = useGetAll<
+    SessionLite,
+    { sessions: SessionLite[]; pagination: { totalPages: number } }
+  >([...SESSIONS_QUERY_KEY, "class-all", classId], "/sessions", {
+    params: { classId },
+    pick: (p) => p.sessions,
+    enabled: !!classId,
+  });
 
-  const sessions = useMemo<SessionLite[]>(() => {
-    if (!sessionsRaw) return [];
-    const d = unwrapApiData<{ data: SessionLite[] } | SessionLite[]>(
-      sessionsRaw,
-    );
-    if (!d) return [];
-    const list = Array.isArray(d) ? d : (d.data ?? []);
-    return [...list].sort(
-      (a, b) => (a.sessionNumber ?? 0) - (b.sessionNumber ?? 0),
-    );
-  }, [sessionsRaw]);
+  const sessions = useMemo<SessionLite[]>(
+    () =>
+      [...(sessionsData ?? [])].sort(
+        (a, b) => (a.sessionNumber ?? 0) - (b.sessionNumber ?? 0),
+      ),
+    [sessionsData],
+  );
 
   const { data: exercisesData, isLoading: exercisesLoading } = useGetAll<
     ExerciseLite,
@@ -262,7 +261,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
     return { passed, total: avgs.length, avg: avgOf(avgs) };
   }, [students, gradeSessions, scoreMap]);
 
-  const isLoading = studentsLoading || exercisesLoading;
+  const isLoading = studentsLoading || sessionsLoading || exercisesLoading;
 
   if (isLoading) {
     return (
