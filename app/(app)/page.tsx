@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   ComposedChart,
@@ -18,12 +19,14 @@ import {
   ClipboardCheck,
   ClipboardList,
   GraduationCap,
+  LayoutGrid,
   UserCheck,
   Users,
 } from "lucide-react";
 
 import { useDashboardActions } from "@/lib/services/dashboard.service";
 import { useCurrentUserRole } from "@/hooks";
+import { useCurrentUserId } from "@/hooks/useCurrentUserId";
 import { useDashboardCopy } from "@/hooks/useDashboardCopy.hook";
 import type { DashboardDictionary } from "@/lib/i18n/dashboard.dictionary";
 import type {
@@ -33,9 +36,18 @@ import type {
   DashboardNotificationType,
   DashboardScheduleItem,
   DashboardStats,
+  DashboardWidgetId,
 } from "@/types";
+import { DashboardWidget } from "@/components/dashboard/dashboard-widget";
+import { ManageWidgetsDialog } from "@/components/dashboard/manage-widgets-dialog";
+import { Button } from "@/components/ui/button.ui";
+import { cn } from "@/lib/utils";
+import { useDashboardWidgetsStore } from "@/zustand/dashboard-widgets.store";
+import { useHasHydrated, useHydrateOnMount } from "@/zustand/hydrate";
 import { safeRedirectHref } from "@/lib/notification-redirect";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.ui";
+
+const NO_HIDDEN_WIDGETS: DashboardWidgetId[] = [];
 
 /* ─── helpers ─── */
 function getGreeting(labels: DashboardDictionary["greeting"]) {
@@ -207,6 +219,34 @@ export default function HomePage() {
   const notifications = data?.recentNotifications ?? [];
   const monthly = data?.monthly ?? [];
 
+  /* ── Widget ẩn/hiện ── */
+  const userId = useCurrentUserId() ?? "";
+  useHydrateOnMount(useDashboardWidgetsStore);
+  const widgetsReady = useHasHydrated(useDashboardWidgetsStore);
+  const hidden = useDashboardWidgetsStore((s) => s.hiddenByUser[userId]) ?? NO_HIDDEN_WIDGETS;
+  const setHidden = useDashboardWidgetsStore((s) => s.setHidden);
+  const [editing, setEditing] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+
+  const widgets: { id: DashboardWidgetId; title: string }[] = [
+    { id: "stats", title: copy.widgets.statsTitle },
+    {
+      id: "schedule",
+      title: isLearnerView ? copy.schedule.titleStudent : copy.schedule.titleTutor,
+    },
+    { id: "notifications", title: copy.notifications.title },
+    ...(showRevenueChart
+      ? [{ id: "revenue" as const, title: copy.revenueChart.titlePrefix }]
+      : []),
+  ];
+  const isShown = (id: DashboardWidgetId) =>
+    widgets.some((w) => w.id === id) && !hidden.includes(id);
+  const widgetProps = (id: DashboardWidgetId) => ({
+    editing,
+    removeLabel: copy.widgets.remove(widgets.find((w) => w.id === id)?.title ?? ""),
+    onRemove: () => setHidden(userId, [...hidden, id]),
+  });
+
   const notiBadge: Record<
     DashboardNotificationType,
     { label: string; className: string }
@@ -271,7 +311,49 @@ export default function HomePage() {
         </div>
       )}
 
+      {/* ── Thanh chỉnh widget ── */}
+      <div className="flex justify-end gap-2">
+        {editing && (
+          <Button type="button" variant="outline" size="sm" onClick={() => setChoosing(true)}>
+            <LayoutGrid className="size-4" />
+            {copy.widgets.choose}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant={editing ? "default" : "outline"}
+          size="sm"
+          onClick={() => setEditing((value) => !value)}
+          disabled={!widgetsReady}
+        >
+          {editing ? copy.widgets.done : copy.widgets.edit}
+        </Button>
+      </div>
+
+      {choosing && (
+        <ManageWidgetsDialog
+          widgets={widgets}
+          hidden={hidden}
+          onClose={() => setChoosing(false)}
+          onSave={(next) => setHidden(userId, next)}
+          copy={{
+            title: copy.widgets.dialogTitle,
+            subtitle: copy.widgets.dialogSubtitle,
+            cancel: copy.widgets.cancel,
+            save: copy.widgets.save,
+          }}
+        />
+      )}
+
+      {widgetsReady && widgets.every((w) => hidden.includes(w.id)) && (
+        <div className="rounded-xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
+          {copy.widgets.empty}
+        </div>
+      )}
+
       {/* ── Stat cards ── */}
+      {widgetsReady && isShown("stats") && (
+      <DashboardWidget {...widgetProps("stats")}>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {isLoading || isError
           ? Array.from({ length: 4 }).map((_, i) => (
@@ -317,11 +399,21 @@ export default function HomePage() {
               </div>
             ))}
       </div>
+      </DashboardWidget>
+      )}
 
       {/* ── Two-column section ── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
+      {widgetsReady && (isShown("schedule") || isShown("notifications")) && (
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-4",
+          isShown("schedule") && isShown("notifications") && "lg:grid-cols-[1fr_340px]",
+        )}
+      >
         {/* Schedule table */}
-        <div className="rounded-xl border border-border bg-card shadow-sm">
+        {isShown("schedule") && (
+        <DashboardWidget {...widgetProps("schedule")}>
+        <div className="h-full rounded-xl border border-border bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h3 className="font-semibold text-foreground">
               {isLearnerView
@@ -416,9 +508,13 @@ export default function HomePage() {
             </TableBody>
           </Table>
         </div>
+        </DashboardWidget>
+        )}
 
         {/* Notifications panel */}
-        <div className="rounded-xl border border-border bg-card shadow-sm">
+        {isShown("notifications") && (
+        <DashboardWidget {...widgetProps("notifications")}>
+        <div className="h-full rounded-xl border border-border bg-card shadow-sm">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h3 className="font-semibold text-foreground">
               {copy.notifications.title}
@@ -475,10 +571,14 @@ export default function HomePage() {
             )}
           </div>
         </div>
+        </DashboardWidget>
+        )}
       </div>
+      )}
 
       {/* ── Revenue chart ── */}
-      {showRevenueChart && (
+      {widgetsReady && isShown("revenue") && (
+        <DashboardWidget {...widgetProps("revenue")}>
         <div className="rounded-xl border border-border bg-card shadow-sm">
           <div className="flex items-start justify-between border-b border-border-light px-5 py-4">
             <div>
@@ -517,6 +617,7 @@ export default function HomePage() {
             )}
           </div>
         </div>
+        </DashboardWidget>
       )}
     </div>
   );

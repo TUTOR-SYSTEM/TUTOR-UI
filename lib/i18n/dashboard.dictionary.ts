@@ -15,6 +15,18 @@ export type DashboardDictionary = {
     noSessionsTutor: string;
   };
   overviewError: string;
+  widgets: {
+    edit: string;
+    done: string;
+    choose: string;
+    remove: (title: string) => string;
+    empty: string;
+    dialogTitle: string;
+    dialogSubtitle: string;
+    cancel: string;
+    save: string;
+    statsTitle: string;
+  };
   units: {
     millionsSuffix: string;
     sessionsShort: string;
@@ -144,6 +156,18 @@ const vi: DashboardDictionary = {
     noSessionsTutor: "Hôm nay bạn không có buổi dạy nào.",
   },
   overviewError: "Không tải được dữ liệu tổng quan. Vui lòng thử lại.",
+  widgets: {
+    edit: "Chỉnh sửa widget",
+    done: "Xong",
+    choose: "Chọn widget",
+    remove: (title) => `Xóa widget ${title}`,
+    empty: "Chưa có widget nào trên trang chủ.",
+    dialogTitle: "Chọn widget",
+    dialogSubtitle: "Bỏ chọn để xóa khỏi trang chủ",
+    cancel: "Hủy",
+    save: "Lưu",
+    statsTitle: "Thống kê nhanh",
+  },
   units: {
     millionsSuffix: "tr",
     sessionsShort: "bs",
@@ -286,6 +310,18 @@ const en: DashboardDictionary = {
     noSessionsTutor: "You have no teaching sessions today.",
   },
   overviewError: "Failed to load overview data. Please try again.",
+  widgets: {
+    edit: "Edit widgets",
+    done: "Done",
+    choose: "Choose widgets",
+    remove: (title) => `Remove ${title} widget`,
+    empty: "There are no widgets on your home page.",
+    dialogTitle: "Choose widgets",
+    dialogSubtitle: "Uncheck to remove from the home page",
+    cancel: "Cancel",
+    save: "Save",
+    statsTitle: "Quick stats",
+  },
   units: {
     millionsSuffix: "M",
     sessionsShort: "ses",
