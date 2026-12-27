@@ -18,3 +18,4 @@ export * from "./parent.types";
 export * from "./flow-diagram.types";
 export * from "./jev.types";
 export * from "./tutor-settings.types";
+export * from "./dashboard-widget.types";
