@@ -64,6 +64,10 @@ export type FeesDictionary = {
     paidDateLabel: string;
     noteLabel: string;
     contactHint: string;
+    bankLabel: string;
+    accountHolderLabel: string;
+    accountNumberLabel: string;
+    branchLabel: string;
   };
 };
 
@@ -133,6 +137,10 @@ export const feesDictionary: Record<Language, FeesDictionary> = {
       noteLabel: "Ghi chú",
       contactHint:
         "Vui lòng liên hệ gia sư để nhận thông tin tài khoản và hướng dẫn chuyển khoản học phí.",
+      bankLabel: "Ngân hàng",
+      accountHolderLabel: "Chủ tài khoản",
+      accountNumberLabel: "Số tài khoản",
+      branchLabel: "Chi nhánh",
     },
   },
   en: {
@@ -200,6 +208,10 @@ export const feesDictionary: Record<Language, FeesDictionary> = {
       noteLabel: "Note",
       contactHint:
         "Please contact the tutor for the payment account details and bank transfer instructions.",
+      bankLabel: "Bank",
+      accountHolderLabel: "Account holder",
+      accountNumberLabel: "Account number",
+      branchLabel: "Branch",
     },
   },
 };

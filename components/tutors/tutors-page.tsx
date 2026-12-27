@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -291,8 +292,7 @@ export function TutorsPage() {
                 <TableCell className="px-4 py-3.5">
                   <div className="flex items-center gap-3">
                     {t.avatar ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <StoredImage
                         src={t.avatar}
                         alt={fullName(t)}
                         className="size-9 shrink-0 rounded-full object-cover"

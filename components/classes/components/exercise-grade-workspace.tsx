@@ -303,8 +303,7 @@ export const GradeWorkspace = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             {student.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <StoredImage
                 src={student.avatar}
                 alt=""
                 className="size-10 shrink-0 rounded-full object-cover"
@@ -328,6 +327,11 @@ export const GradeWorkspace = ({
               </p>
             </div>
           </div>
+          {exercise.submittedLate && (
+            <span className="ml-auto mr-2 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">
+              {copy.submittedLate}
+            </span>
+          )}
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",

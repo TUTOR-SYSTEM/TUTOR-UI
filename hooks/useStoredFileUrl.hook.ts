@@ -2,6 +2,19 @@ import { useEffect, useState } from "react";
 
 import { fetchStoredFileBlob } from "@/lib/download-file";
 
+/** Ảnh đại diện lặp lại nhiều nơi và không đổi theo key: tải một lần, giữ blob URL. */
+const avatarCache = new Map<string, Promise<string>>();
+
+function loadAvatar(key: string): Promise<string> {
+  let pending = avatarCache.get(key);
+  if (!pending) {
+    pending = fetchStoredFileBlob(key).then((blob) => URL.createObjectURL(blob));
+    pending.catch(() => avatarCache.delete(key));
+    avatarCache.set(key, pending);
+  }
+  return pending;
+}
+
 /**
  * Địa chỉ để hiển thị một tệp đã upload. Có `key` thì tải qua route có xác thực
  * (`/api/files/download`) rồi dùng blob URL, nên quyền được kiểm tra mỗi lần xem.
@@ -19,6 +32,11 @@ export function useStoredFileUrl(key: string | undefined, url: string): string |
 
     (async () => {
       try {
+        if (key.startsWith("avatars/")) {
+          const src = await loadAvatar(key);
+          if (!cancelled) setLoaded({ key, src });
+          return;
+        }
         const blob = await fetchStoredFileBlob(key);
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);

@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { useMemo } from "react";
 import Link from "next/link";
 import {
@@ -273,8 +274,7 @@ export const SessionSubmissionsPage = ({
                     <TableCell className="px-5">
                       <div className="flex items-center gap-3">
                         {student.avatar ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
+                          <StoredImage
                             src={student.avatar}
                             alt=""
                             className="size-9 shrink-0 rounded-full object-cover"
@@ -300,6 +300,11 @@ export const SessionSubmissionsPage = ({
                         label={statusMeta.label}
                         className={statusMeta.className}
                       />
+                      {submission?.submittedLate && (
+                        <span className="ml-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">
+                          {copy.submittedLate}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="px-4 text-muted-foreground">
                       {submission ? fmtDateTime(submission.updatedAt) : "—"}

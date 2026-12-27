@@ -1,12 +1,12 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { useSettingsCopy } from "@/hooks/useSettingsCopy.hook";
 import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
 import type { ProfileFormState } from "@/components/settings/profile-panel";
 import type * as React from "react";
 import { Check, Loader2 } from "lucide-react";
-import Image from "next/image";
 import { FormField } from "@/components/ui/form-field.ui";
 import { Textarea } from "@/components/ui/textarea.ui";
 import { SubjectsInput } from "@/components/settings/subjects-input";
@@ -50,7 +50,7 @@ export function TutorProfilePanel({
         </p>
         <div className="flex items-center gap-4">
           {avatarSrc ? (
-            <Image
+            <StoredImage
               width={80}
               height={80}
               src={avatarSrc}

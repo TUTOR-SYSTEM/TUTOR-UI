@@ -141,6 +141,8 @@ export type ExerciseDetail = {
   /** Đáp án/lời giải gia sư đã lưu khi chấm. */
   answerKeyUrls: SessionFile[];
   status: ExerciseStatus;
+  /** Nộp sau hạn bài tập của buổi. */
+  submittedLate?: boolean;
   score: number | null;
   comment: string | null;
   gradedAt: string | null;
