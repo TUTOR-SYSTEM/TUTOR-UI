@@ -33,6 +33,8 @@ const securityHeaders = [
       "base-uri 'self'",
       "form-action 'self'",
       "object-src 'none'",
+      // Log vi phạm: route app/csp-report ghi ra log container với tiền tố `[csp]`.
+      "report-uri /csp-report",
     ].join("; "),
   },
 ];
