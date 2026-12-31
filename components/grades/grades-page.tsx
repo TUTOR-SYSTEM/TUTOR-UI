@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -33,7 +34,6 @@ import {
 import UsageGuides, {
   type UsageGuideStep,
 } from "@/components/ui/usage-guide.ui";
-import Image from "next/image";
 import { Button } from "@/components/ui/button.ui";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.ui";
 import { currentPersonName } from "@/lib/format/person-name";
@@ -389,7 +389,7 @@ const GradeTable = ({ classId }: { classId: string }) => {
                         <TableCell className="px-3 py-3">
                           <div className="flex items-center gap-2">
                             {s.avatar ? (
-                              <Image
+                              <StoredImage
                                 width={40}
                                 height={40}
                                 src={s.avatar}
@@ -739,7 +739,7 @@ const AllExercisesList = () => {
                     <TableCell className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         {ex.student.avatar ? (
-                          <Image
+                          <StoredImage
                             width={28}
                             height={28}
                             src={ex.student.avatar}

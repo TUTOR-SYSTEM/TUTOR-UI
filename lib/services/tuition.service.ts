@@ -108,3 +108,26 @@ export function useTuitionActions(args?: {
 
   return { list, summary, detail, create, update, delete: del };
 }
+
+export type TuitionPaymentAccount = {
+  bankName: string;
+  accountHolder: string;
+  accountNumber: string;
+  branch: string;
+};
+
+/** Tài khoản của gia sư thu khoản học phí này; `account: null` khi gia sư chưa khai. */
+export function useTuitionPaymentAccount(tuitionId: string, enabled: boolean) {
+  return useGet<
+    ApiResponse<{ account: TuitionPaymentAccount | null }>,
+    { account: TuitionPaymentAccount | null }
+  >(
+    [...TUITIONS_QUERY_KEY, "payment-account", tuitionId],
+    `/tuitions/${tuitionId}/payment-account`,
+    {
+      enabled,
+      select: (raw) =>
+        unwrapApiData<{ account: TuitionPaymentAccount | null }>(raw),
+    },
+  );
+}

@@ -37,9 +37,9 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
           NEXT_PUBLIC_THIRD_SERVICE_URL: ${{ vars.NEXT_PUBLIC_THIRD_SERVICE_URL }}
           IMAGE_REMOTE_HOSTS: ${{ vars.IMAGE_REMOTE_HOSTS }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          DEPLOY_KEY_B64: ${{ secrets.DEPLOY_KEY_B64 }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           # Chỉ in tên biến, không bao giờ in giá trị
@@ -56,8 +56,8 @@ jobs:
               fi
             done
           }
-          check variable DOCKERHUB_USERNAME NEXT_PUBLIC_API_URL
-          check secret DOCKERHUB_TOKEN VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS
+          check variable DOCKERHUB_USERNAME NEXT_PUBLIC_API_URL VPS_HOST VPS_USER
+          check secret DOCKERHUB_TOKEN DEPLOY_KEY_B64 VPS_KNOWN_HOSTS
           [ -n "$NEXT_PUBLIC_THIRD_SERVICE_URL" ] || echo "::warning::Chưa khai NEXT_PUBLIC_THIRD_SERVICE_URL, dùng http://localhost:4001"
           [ -n "$IMAGE_REMOTE_HOSTS" ] || echo "::notice::Chưa khai IMAGE_REMOTE_HOSTS, dùng danh sách mặc định"
           if [ "$missing" -gt 0 ]; then
@@ -138,19 +138,21 @@ jobs:
       - name: Cấu hình SSH
         id: ssh_setup
         env:
-          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          DEPLOY_KEY_B64: ${{ secrets.DEPLOY_KEY_B64 }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
-          install -m 700 -d ~/.ssh
-          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
+          mkdir -p ~/.ssh
+          echo "$DEPLOY_KEY_B64" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -lf ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       # VPS không cần quyền đọc repo: chỉ chép đúng 2 file cần để chạy
       - name: Chép file lên VPS
         id: copy_files
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
         run: |
           tar -czf - docker-compose.yml scripts/deploy.sh |
             ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 "$VPS_USER@$VPS_HOST" \
@@ -159,8 +161,8 @@ jobs:
       - name: Deploy
         id: remote_deploy
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
           APP_VERSION: ${{ needs.docker.outputs.version }}
         run: |
           rc=0
@@ -174,7 +176,7 @@ jobs:
           CI_LOG=1 UI_IMAGE="$1" bash scripts/deploy.sh
           REMOTE
           if [ "$rc" -eq 255 ]; then
-            echo "::error title=Lỗi SSH::Không kết nối được VPS. Kiểm tra VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_KNOWN_HOSTS."
+            echo "::error title=Lỗi SSH::Không kết nối được VPS. Kiểm tra VPS_HOST, VPS_USER, DEPLOY_KEY_B64, VPS_KNOWN_HOSTS."
           fi
           exit "$rc"
 

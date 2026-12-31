@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { useSettingsCopy } from "@/hooks/useSettingsCopy.hook";
 import { Button } from "@/components/ui/button.ui";
 import { Input } from "@/components/ui/input.ui";
@@ -10,7 +11,6 @@ import { axiosInstance } from "@/lib/axios";
 import { unwrapApiData } from "@/lib/axios/api-unwrap";
 import { useAuthStore } from "@/zustand/auth.store";
 import type { ApiUser, UpdateUserPayload } from "@/types";
-import Image from "next/image";
 import { apiUploadFile } from "@/lib/services/student.service";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import { Textarea } from "@/components/ui/textarea.ui";
@@ -116,7 +116,7 @@ export function ProfilePanel() {
 
     setAvatarUploading(true);
     try {
-      const uploaded = await apiUploadFile(file);
+      const uploaded = await apiUploadFile(file, "avatar");
       const raw = await axiosInstance.put("/users", { avatar: uploaded.url });
       const updatedUser = unwrapApiData<Partial<ApiUser>>(raw.data);
       if (user) {
@@ -212,7 +212,7 @@ export function ProfilePanel() {
       <div className="flex items-center gap-5">
         <div className="relative">
           {avatarSrc ? (
-            <Image
+            <StoredImage
               width={80}
               height={80}
               src={avatarSrc}

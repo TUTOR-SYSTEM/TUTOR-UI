@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { currentPersonName } from "@/lib/format/person-name";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -32,7 +33,6 @@ import { useAppShellCopy } from "@/hooks/useAppShellCopy.hook";
 import type { AppShellDictionary } from "@/lib/i18n/app-shell.dictionary";
 import MenuPopover from "@/components/ui/menu-popover.ui";
 import { CHAT_AVAILABLE } from "@/lib/chat/availability";
-import Image from "next/image";
 import { useMobileNavStore } from "@/zustand/mobile-nav.store";
 
 type NavItem = {
@@ -273,7 +273,7 @@ const AppSidebar = () => {
               className="flex w-full cursor-pointer items-center gap-2.75 rounded-[14px] bg-muted/50 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {user?.avatar ? (
-                <Image
+                <StoredImage
                   width={40}
                   height={40}
                   src={user.avatar}

@@ -7,6 +7,7 @@ export type GradeWorkspaceDictionary = {
   resubmitFailed: string;
   resubmitSent: string;
   scoreRange: string;
+  submittedLate: string;
   gradeFailed: string;
   scoreSaved: string;
   allGraded: string;
@@ -50,6 +51,7 @@ export const gradeWorkspaceDictionary: Record<Language, GradeWorkspaceDictionary
     resubmitFailed: "Yêu cầu nộp lại thất bại",
     resubmitSent: "Đã gửi yêu cầu nộp lại cho học sinh",
     scoreRange: "Điểm phải là số từ 0 đến 10",
+    submittedLate: "Nộp trễ",
     gradeFailed: "Chấm điểm thất bại",
     scoreSaved: "Đã lưu điểm",
     allGraded: "Đã chấm hết bài trong buổi học này",
@@ -91,6 +93,7 @@ export const gradeWorkspaceDictionary: Record<Language, GradeWorkspaceDictionary
     resubmitFailed: "Failed to request resubmission",
     resubmitSent: "Resubmission request sent to the student",
     scoreRange: "Score must be a number from 0 to 10",
+    submittedLate: "Late",
     gradeFailed: "Failed to grade",
     scoreSaved: "Score saved",
     allGraded: "All submissions in this session have been graded",

@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -20,8 +21,7 @@ const isRich = (o: SelectOption) => o.description !== undefined || o.avatar !== 
 function OptionAvatar({ option }: { option: SelectOption }) {
   const initial = option.label.trim().charAt(0).toUpperCase() || "?";
   return option.avatar ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={option.avatar} alt="" className="size-7 shrink-0 rounded-full object-cover" />
+    <StoredImage src={option.avatar} alt="" className="size-7 shrink-0 rounded-full object-cover" />
   ) : (
     <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
       {initial}

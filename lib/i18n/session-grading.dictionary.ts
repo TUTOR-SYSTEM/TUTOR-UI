@@ -17,6 +17,7 @@ export type SessionGradingDictionary = {
   colScore: string;
   colActions: string;
   viewSubmission: string;
+  submittedLate: string;
   editGrade: string;
   grade: string;
   notSubmitted: string;
@@ -49,6 +50,7 @@ export const sessionGradingDictionary: Record<Language, SessionGradingDictionary
     colScore: "Điểm",
     colActions: "Thao tác",
     viewSubmission: "Xem bài",
+    submittedLate: "Nộp trễ",
     editGrade: "Sửa điểm",
     grade: "Chấm điểm",
     notSubmitted: "Chưa nộp",
@@ -79,6 +81,7 @@ export const sessionGradingDictionary: Record<Language, SessionGradingDictionary
     colScore: "Score",
     colActions: "Actions",
     viewSubmission: "View",
+    submittedLate: "Late",
     editGrade: "Edit grade",
     grade: "Grade",
     notSubmitted: "Not submitted",

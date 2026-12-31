@@ -1,5 +1,6 @@
 "use client";
 
+import { StoredImage } from "@/components/common/stored-image";
 import { currentPersonName } from "@/lib/format/person-name";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -49,7 +50,6 @@ import { useScheduleActions } from "@/lib/services/schedule.service";
 import { useClassesCopy } from "@/hooks/useClassesCopy.hook";
 import { useCurrentUserRole } from "@/hooks/useCurrentUserRole";
 import type { ClassesDictionary } from "@/lib/i18n/classes.dictionary";
-import Image from "next/image";
 import type {
   ClassStatus,
   ClassStudentDto,
@@ -327,7 +327,7 @@ const TutorClassDetailPage = ({ classId }: ClassDetailPageProps) => {
           return (
             <div className="flex items-center gap-3">
               {student.avatar ? (
-                <Image
+                <StoredImage
                   width={40}
                   height={40}
                   src={student.avatar}

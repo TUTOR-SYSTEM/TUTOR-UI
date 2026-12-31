@@ -45,13 +45,19 @@ export function useAllStudents(enabled = true) {
 
 // ─── Plain functions ─────────────────────────────────────────────────────────
 
-export async function apiUploadFile(file: File): Promise<UploadResult> {
+export async function apiUploadFile(
+  file: File,
+  purpose?: "avatar",
+): Promise<UploadResult> {
   const formData = new FormData();
   formData.append("file", file);
   const raw = await axiosInstance.post<ApiResponse<UploadResult>>(
     "/upload",
     formData,
-    { headers: { "Content-Type": "multipart/form-data" } },
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+      params: purpose ? { purpose } : undefined,
+    },
   );
   return unwrapApiData<UploadResult>(raw.data);
 }

@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/dialog-form.ui";
 import { useFeesCopy } from "@/hooks/useFeesCopy.hook";
 import type { TuitionRecord, TuitionStatus } from "@/types";
 import { currentPersonName } from "@/lib/format/person-name";
+import { useTuitionPaymentAccount } from "@/lib/services/tuition.service";
 
 const fmtDate = (iso: string | null) => {
   if (!iso) return "—";
@@ -46,9 +47,8 @@ const Row = ({
 
 /**
  * Read-only học phí detail for parent/student — same data as the tutor's
- * edit dialog but no editable fields. Thông tin tài khoản nhận học phí không
- * hiển thị ở đây: API `GET /settings/payment` chỉ dành ADMIN/TUTOR, nên phụ huynh
- * liên hệ gia sư thay vì dùng một tài khoản hardcode dùng chung.
+ * edit dialog but no editable fields. Khoản chưa đóng hiện tài khoản của đúng
+ * gia sư thu khoản đó; chưa có thì nhắc liên hệ gia sư.
  */
 export const TuitionPayDialog = ({
   tuition,
@@ -69,6 +69,8 @@ export const TuitionPayDialog = ({
     OVERDUE: copy.status.overdue,
   };
   const style = STATUS_STYLE[tuition.status];
+  const payment = useTuitionPaymentAccount(tuition.id, unpaid);
+  const account = payment.data?.account;
 
   return (
     <Dialog
@@ -124,10 +126,29 @@ export const TuitionPayDialog = ({
         )}
       </div>
 
-      {/* Thông tin chuyển khoản do từng gia sư cung cấp — chưa có API cho phụ huynh/học sinh. */}
-      {unpaid && (
-        <div className="rounded-xl border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
-          {copy.payDialog.contactHint}
+      {unpaid && !payment.isLoading && (
+        <div className="rounded-xl border border-border/60 bg-muted/20 px-4 py-1 text-sm text-muted-foreground">
+          {account ? (
+            <>
+              <Row label={copy.payDialog.bankLabel} value={account.bankName} />
+              <Row
+                label={copy.payDialog.accountHolderLabel}
+                value={account.accountHolder}
+              />
+              <Row
+                label={copy.payDialog.accountNumberLabel}
+                value={account.accountNumber}
+              />
+              {account.branch && (
+                <Row
+                  label={copy.payDialog.branchLabel}
+                  value={account.branch}
+                />
+              )}
+            </>
+          ) : (
+            <p className="py-2">{copy.payDialog.contactHint}</p>
+          )}
         </div>
       )}
     </Dialog>
